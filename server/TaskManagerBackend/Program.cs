@@ -1,4 +1,5 @@
 using System.Text;
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -7,8 +8,11 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Serilog;
+using TaskManagerBackend.Application.DependencyInjection;
 using System.Linq;
 using TaskManagerBackend.Data;
+using TaskManagerBackend.Infrastructure.DependencyInjection;
 using TaskManagerBackend.Mappings;
 using TaskManagerBackend.Middlewares;
 using TaskManagerBackend.Models.Domain;
@@ -18,20 +22,25 @@ using TaskManagerBackend.Services;
 using TaskManagerBackend.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Logging.AddConsole();
 
+builder.Host.UseSerilog((context, loggerConfiguration) =>
+    loggerConfiguration.ReadFrom.Configuration(context.Configuration).WriteTo.Console());
 
-// Controllers
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddProblemDetails();
 
-// Swagger + JWT Authorization
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1, 0);
+    options.AssumeDefaultVersionWhenUnspecified = true;
+    options.ReportApiVersions = true;
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "Task Manager API", Version = "v1" });
-
-    // Add JWT Bearer
     options.AddSecurityDefinition(JwtBearerDefaults.AuthenticationScheme, new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -58,22 +67,19 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-
-// DbContext
 builder.Services.AddDbContext<TaskDbContext>(options =>
 {
     options.UseNpgsql(builder.Configuration.GetConnectionString("TaskManagerConnection"));
     options.EnableSensitiveDataLogging();
 });
 
+builder.Services.AddHealthChecks().AddDbContextCheck<TaskDbContext>();
 
-// Identity
 builder.Services.AddIdentity<User, IdentityRole>()
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<TaskDbContext>()
     .AddDefaultTokenProviders();
 
-// Identity Options
 builder.Services.Configure<IdentityOptions>(options =>
 {
     options.Password.RequireDigit = true;
@@ -89,10 +95,12 @@ builder.Services.Configure<IdentityOptions>(options =>
     options.User.RequireUniqueEmail = true;
 });
 
-builder.Services.AddAuthentication(options => {
+builder.Services.AddAuthentication(options =>
+{
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
     options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;})
+    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+})
 .AddJwtBearer(options =>
 {
     options.TokenValidationParameters = new TokenValidationParameters
@@ -153,6 +161,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
+        policy.WithOrigins("https://localhost:5173", "http://localhost:5173", "http://localhost:3000")
         policy.WithOrigins("https://localhost:5173", "http://localhost:5173") 
               .AllowAnyHeader()
               .AllowAnyMethod()
@@ -160,6 +169,9 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure();
+builder.Services.AddAutoMapper(typeof(AutoMappingProfile));
 
 
 builder.Services.AddScoped<ITaskService, TaskService>();
@@ -188,6 +200,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, RoleAuthorizationMiddlewareResultHandler>();
 
 var app = builder.Build();
+
+app.UseSerilogRequestLogging();
 var attachmentsPath = Path.Combine(Directory.GetCurrentDirectory(), "UploadedAttachments");
 var startupLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
 
@@ -215,9 +229,9 @@ app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(attachmentsPath),
     RequestPath = "/Attachments"
-}); 
+});
 
+app.MapHealthChecks("/health");
 app.MapControllers();
-
 
 app.Run();
