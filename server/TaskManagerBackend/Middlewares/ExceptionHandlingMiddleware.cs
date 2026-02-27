@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+﻿using Microsoft.AspNetCore.Mvc;
 using TaskManagerBackend.Exceptions;
 
 namespace TaskManagerBackend.Middlewares
@@ -22,23 +22,23 @@ namespace TaskManagerBackend.Middlewares
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, ex.Message);
-                context.Response.ContentType = "application/json";
+                _logger.LogError(ex, "Unhandled exception while processing request {Path}", context.Request.Path);
 
                 var statusCode = ex is AppException appEx
                     ? appEx.StatusCode
                     : StatusCodes.Status500InternalServerError;
 
-                var response = new
+                var problemDetails = new ProblemDetails
                 {
-                    success = false,
-                    error = ex.Message
+                    Status = statusCode,
+                    Title = statusCode == 500 ? "An unexpected error occurred" : "Request failed",
+                    Detail = ex.Message,
+                    Instance = context.Request.Path
                 };
 
                 context.Response.StatusCode = statusCode;
-                await context.Response.WriteAsync(JsonSerializer.Serialize(response));
+                await context.Response.WriteAsJsonAsync(problemDetails);
             }
         }
     }
-
 }

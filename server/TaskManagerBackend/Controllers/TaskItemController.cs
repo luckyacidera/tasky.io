@@ -1,6 +1,9 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Asp.Versioning;
+﻿using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
+using TaskManagerBackend.Application.Tasks.Commands;
+using TaskManagerBackend.Application.Tasks.Queries;
 using TaskManagerBackend.DTOs.SearchFilters;
 using TaskManagerBackend.DTOs.Status;
 using TaskManagerBackend.DTOs.Task;
@@ -8,49 +11,40 @@ using TaskManagerBackend.Helpers;
 
 namespace TaskManagerBackend.Controllers
 {
-    [Route("api/[controller]")]
+    [Route("api/v{version:apiVersion}/[controller]")]
+    [ApiVersion("1.0")]
     [ApiController]
     [Authorize]
     public class TaskItemController : ControllerBase
     {
-        private readonly ITaskService _taskService;
-        private readonly ILogger<TaskItemController> _logger;
+        private readonly IMediator _mediator;
 
-        public TaskItemController(ITaskService taskService, ILogger<TaskItemController> logger)
+        public TaskItemController(IMediator mediator)
         {
-            _taskService = taskService;
-            _logger = logger;
+            _mediator = mediator;
         }
 
         [HttpGet]
+        [Route("~/api/[controller]")]
         public async Task<IActionResult> GetAllTasks([FromQuery] TaskQueryParameters filters)
         {
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var userRole = User.FindFirst(ClaimTypes.Role)?.Value;
-
-            var tasks = await _taskService.GetAllTasksAsync(filters, userId, userRole);
+            var tasks = await _mediator.Send(new GetAllTasksQuery(filters));
             return Ok(ApiResponse.SuccessResponse(tasks));
         }
 
         [HttpGet("{id}")]
+        [Route("~/api/[controller]/{id:int}")]
         public async Task<IActionResult> GetTaskById(int id)
         {
-            var task = await _taskService.GetTaskByIdAsync(id);
+            var task = await _mediator.Send(new GetTaskByIdQuery(id));
             return Ok(ApiResponse.SuccessResponse(task));
         }
 
         [HttpPost]
+        [Route("~/api/[controller]")]
         public async Task<IActionResult> CreateTask([FromBody] AddTaskRequestDto dto)
         {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ApiResponse.ErrorResponse("Invalid data", ModelState.Values
-                    .SelectMany(v => v.Errors)
-                    .Select(e => e.ErrorMessage)));
-            }
-
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var createdTask = await _taskService.CreateTaskAsync(dto, userId);
+            var createdTask = await _mediator.Send(new CreateTaskCommand(dto));
 
             return CreatedAtAction(nameof(GetTaskById),
                 new { id = createdTask.Id },
@@ -58,44 +52,30 @@ namespace TaskManagerBackend.Controllers
         }
 
         [HttpPut("{id}")]
+        [Route("~/api/[controller]/{id:int}")]
         public async Task<IActionResult> UpdateTask([FromRoute] int id, [FromBody] UpdateTaskRequestDto dto)
         {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ApiResponse.ErrorResponse("Invalid data", ModelState.Values
-                    .SelectMany(v => v.Errors)
-                    .Select(e => e.ErrorMessage)));
-            }
-
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var updatedTask = await _taskService.UpdateTaskAsync(id, dto, userId);
-
+            var updatedTask = await _mediator.Send(new UpdateTaskCommand(id, dto));
             return Ok(ApiResponse.SuccessResponse(updatedTask, "Task updated successfully"));
         }
 
 
         [Authorize]
         [HttpDelete("{id}")]
+        [Route("~/api/[controller]/{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            var isAdmin = User.IsInRole("admin");
-
-            await _taskService.DeleteTaskAsync(id, userId, isAdmin);
-
+            await _mediator.Send(new DeleteTaskCommand(id));
             return NoContent();
         }
 
-        [Authorize(Roles ="Admin")]
+        [Authorize(Roles = "Admin")]
         [HttpPatch("{id}/status")]
+        [Route("~/api/[controller]/{id:int}/status")]
         public async Task<IActionResult> UpdateStatus(int id, [FromBody] StatusUpdateDto dto)
         {
-            var updated = await _taskService.UpdateStatusAsync(id, dto.StatusName);
-            if (!updated) return NotFound();
-
+            await _mediator.Send(new UpdateTaskStatusCommand(id, dto));
             return Ok();
         }
-
-
     }
 }
