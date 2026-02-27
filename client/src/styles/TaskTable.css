@@ -1,0 +1,106 @@
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap");
+
+body {
+  font-family: "Poppins", sans-serif;
+  background-color: #f7f9fc;
+}
+
+.container {
+  font-family: "Poppins", sans-serif;
+  padding-left: 0px;
+  padding-right: 0px;
+  margin: 0 8px; 
+}
+
+.badge.bg-success {
+  background-color: #4caf50 !important;
+}
+
+.badge.bg-secondary {
+  background-color: #9e9e9e !important;
+}
+
+.form-select,
+.form-control {
+  font-size: 14px;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.btn-outline-secondary {
+  border-color: #dcdcdc;
+  color: #5b6dfa;
+}
+
+.btn-outline-secondary:hover {
+  background-color: #eef1ff;
+}
+
+.btn-primary {
+  background-color: #5b6dfa;
+  border: none;
+}
+
+.btn-primary:hover {
+  background-color: #4a5ee5;
+}
+
+.pagination .page-item .page-link {
+  color: #5b6dfa;
+  border: none;
+  margin: 0 4px;
+  background: transparent;
+}
+
+.pagination .page-item.active .page-link {
+  background-color: #5b6dfa;
+  color: white;
+  border-radius: 6px;
+}
+
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.card {
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.card-title {
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+
+.card-subtitle {
+  font-size: 0.9rem;
+}
+
+
+/* Action Buttons */
+.hover-danger:hover {
+  color: var(--bs-danger) !important;
+  background-color: rgba(220, 53, 69, 0.1) !important;
+}
+
+.hover-edit:hover {
+  color: var(--bs-primary) !important;
+  background-color: rgba(104, 109, 252, 0.1) !important;
+}
+
+.btn-sm.p-2 {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 768px) {
+  .form-select {
+    max-width: 100%;
+    font-size: 0.9rem;
+    padding: 0.375rem 0.5rem;
+  }
+}

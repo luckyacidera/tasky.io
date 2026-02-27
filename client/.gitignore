@@ -1,0 +1,73 @@
+# =====================================================
+# Logs
+# =====================================================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.log.*
+*.stackdump
+*.dmp
+
+# =====================================================
+# Runtime & Cache
+# =====================================================
+.cache/
+.pnp/
+.pnp.js
+.vite/
+.nyc_output/
+.eslintcache
+node_modules/
+dist/
+dist-ssr/
+coverage/
+lib-cov/
+build/
+build/Release/
+.typings/
+.npm/
+.types/
+*.tsbuildinfo
+
+# =====================================================
+# Env files 
+# =====================================================
+.env
+.env.*
+.env.*.local
+.env.test
+*.local
+
+# =====================================================
+# Editor/IDE/OS
+# =====================================================
+.vscode/
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.bak
+*.old
+*.orig
+*.swp
+
+
+# =====================================================
+# Frontend folders
+# =====================================================
+public/
+www/.cache/
+www/public/
+lib/
+cjs/
+jspm_packages/
+
+
