@@ -1,4 +1,5 @@
 using System.Text;
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -6,30 +7,34 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Serilog;
+using TaskManagerBackend.Application.DependencyInjection;
 using TaskManagerBackend.Data;
+using TaskManagerBackend.Infrastructure.DependencyInjection;
 using TaskManagerBackend.Mappings;
 using TaskManagerBackend.Middlewares;
 using TaskManagerBackend.Models.Domain;
-using TaskManagerBackend.Repositories.Implementations;  
-using TaskManagerBackend.Repositories.Interfaces;
-using TaskManagerBackend.Services;
-using TaskManagerBackend.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Logging.AddConsole();
 
+builder.Host.UseSerilog((context, loggerConfiguration) =>
+    loggerConfiguration.ReadFrom.Configuration(context.Configuration).WriteTo.Console());
 
-// Controllers
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddProblemDetails();
 
-// Swagger + JWT Authorization
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1, 0);
+    options.AssumeDefaultVersionWhenUnspecified = true;
+    options.ReportApiVersions = true;
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "Task Manager API", Version = "v1" });
-
-    // Add JWT Bearer
     options.AddSecurityDefinition(JwtBearerDefaults.AuthenticationScheme, new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -56,22 +61,19 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-
-// DbContext
 builder.Services.AddDbContext<TaskDbContext>(options =>
 {
     options.UseSqlServer(builder.Configuration.GetConnectionString("TaskManagerConnection"));
     options.EnableSensitiveDataLogging();
 });
 
+builder.Services.AddHealthChecks().AddDbContextCheck<TaskDbContext>();
 
-// Identity
 builder.Services.AddIdentity<User, IdentityRole>()
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<TaskDbContext>()
     .AddDefaultTokenProviders();
 
-// Identity Options
 builder.Services.Configure<IdentityOptions>(options =>
 {
     options.Password.RequireDigit = true;
@@ -87,10 +89,12 @@ builder.Services.Configure<IdentityOptions>(options =>
     options.User.RequireUniqueEmail = true;
 });
 
-builder.Services.AddAuthentication(options => {
+builder.Services.AddAuthentication(options =>
+{
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
     options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;})
+    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+})
 .AddJwtBearer(options =>
 {
     options.TokenValidationParameters = new TokenValidationParameters
@@ -118,41 +122,23 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("https://localhost:5173") 
+        policy.WithOrigins("https://localhost:5173", "http://localhost:5173", "http://localhost:3000")
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
     });
 });
 
-
-
-builder.Services.AddScoped<ITaskService, TaskService>();
-builder.Services.AddScoped<ITaskRepository, TaskRepository>();
-
-builder.Services.AddScoped<ICategoryService, CategoryService>();
-builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
-
-builder.Services.AddScoped<ICommentService, CommentService>();
-builder.Services.AddScoped<ICommentRepository, CommentRepository>();
-
-builder.Services.AddScoped<IAttachmentService, AttachmentService>();
-builder.Services.AddScoped<IAttachmentRepository, LocalAttachmentRepository>();
-
-builder.Services.AddScoped<ICheckListService, CheckListService>();
-builder.Services.AddScoped<ICheckListRepository, CheckListRepository>();
-
-builder.Services.AddScoped<ITaskAssignmentService, TaskAssignmentService>();
-builder.Services.AddScoped<ITaskAssignmentRepository, TaskAssignmentRepository>();
-
-builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IUserRepository, UserRepository>(); 
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure();
 builder.Services.AddAutoMapper(typeof(AutoMappingProfile));
 
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, RoleAuthorizationMiddlewareResultHandler>();
 
 var app = builder.Build();
+
+app.UseSerilogRequestLogging();
 
 if (app.Environment.IsDevelopment())
 {
@@ -171,9 +157,9 @@ app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(Path.Combine(Directory.GetCurrentDirectory(), "UploadedAttachments")),
     RequestPath = "/Attachments"
-}); 
+});
 
+app.MapHealthChecks("/health");
 app.MapControllers();
-
 
 app.Run();
