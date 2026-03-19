@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using System.Linq;
 using TaskManagerBackend.Data;
 using TaskManagerBackend.Mappings;
 using TaskManagerBackend.Middlewares;
@@ -60,7 +62,7 @@ builder.Services.AddSwaggerGen(options =>
 // DbContext
 builder.Services.AddDbContext<TaskDbContext>(options =>
 {
-    options.UseSqlServer(builder.Configuration.GetConnectionString("TaskManagerConnection"));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("TaskManagerConnection"));
     options.EnableSensitiveDataLogging();
 });
 
@@ -108,7 +110,40 @@ builder.Services.AddAuthentication(options => {
     {
         OnMessageReceived = context =>
         {
-            context.Token = context.Request.Cookies["jwt"];
+            var cookieToken = context.Request.Cookies["jwt"];
+            var authorizationHeader = context.Request.Headers.Authorization.FirstOrDefault();
+            var bearerToken = authorizationHeader?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true
+                ? authorizationHeader["Bearer ".Length..].Trim()
+                : null;
+
+            context.Token = !string.IsNullOrWhiteSpace(cookieToken)
+                ? cookieToken
+                : bearerToken;
+            var logger = context.HttpContext.RequestServices
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("AuthDebug");
+            logger.LogInformation(
+                "JWT message received for {Path}. Cookie present: {HasCookie}. Bearer present: {HasBearer}. Using source: {Source}",
+                context.Request.Path,
+                !string.IsNullOrWhiteSpace(cookieToken),
+                !string.IsNullOrWhiteSpace(bearerToken),
+                !string.IsNullOrWhiteSpace(cookieToken) ? "cookie" : !string.IsNullOrWhiteSpace(bearerToken) ? "bearer" : "none");
+            return Task.CompletedTask;
+        },
+        OnTokenValidated = context =>
+        {
+            var logger = context.HttpContext.RequestServices
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("AuthDebug");
+            logger.LogInformation("JWT token validated for {Path}. User: {User}", context.Request.Path, context.Principal?.Identity?.Name ?? "unknown");
+            return Task.CompletedTask;
+        },
+        OnAuthenticationFailed = context =>
+        {
+            var logger = context.HttpContext.RequestServices
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("AuthDebug");
+            logger.LogWarning(context.Exception, "JWT authentication failed for {Path}", context.Request.Path);
             return Task.CompletedTask;
         }
     };
@@ -118,7 +153,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("https://localhost:5173") 
+        policy.WithOrigins("https://localhost:5173", "http://localhost:5173") 
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -147,12 +182,18 @@ builder.Services.AddScoped<ITaskAssignmentRepository, TaskAssignmentRepository>(
 
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IUserRepository, UserRepository>(); 
-builder.Services.AddAutoMapper(typeof(AutoMappingProfile));
+builder.Services.AddAutoMapper(_ => { }, typeof(AutoMappingProfile));
 
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, RoleAuthorizationMiddlewareResultHandler>();
 
 var app = builder.Build();
+var attachmentsPath = Path.Combine(Directory.GetCurrentDirectory(), "UploadedAttachments");
+var startupLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
+
+Directory.CreateDirectory(attachmentsPath);
+
+await DbInitializer.InitializeAsync(app.Services, startupLogger);
 
 if (app.Environment.IsDevelopment())
 {
@@ -162,14 +203,17 @@ if (app.Environment.IsDevelopment())
 
 app.UseMiddleware<InputSanitizationMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.UseStaticFiles(new StaticFileOptions
 {
-    FileProvider = new PhysicalFileProvider(Path.Combine(Directory.GetCurrentDirectory(), "UploadedAttachments")),
+    FileProvider = new PhysicalFileProvider(attachmentsPath),
     RequestPath = "/Attachments"
 }); 
 

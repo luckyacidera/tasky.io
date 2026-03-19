@@ -43,6 +43,13 @@ const SidebarLayout: React.FC = () => {
     navigate('/login');
   };
 
+  console.debug('[Auth] SidebarLayout', {
+    path: location.pathname,
+    loading,
+    isAuthenticated,
+    role,
+  });
+
   if (loading) {
     return <div className="text-center mt-5">Loading...</div>;
   }

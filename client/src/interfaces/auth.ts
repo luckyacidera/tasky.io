@@ -11,11 +11,16 @@ export interface LoginDto {
   password: string;
 }
 
+export interface LoginSession {
+  jwtToken: string;
+  tokenExpiration?: string;
+}
+
 export interface LoginResponse {
   success: boolean;
-  token?: string;
   message?: string;
   errors?: string[];
+  data?: LoginSession;
 }
 export interface AuthContextProps {
   user: any;
@@ -23,7 +28,7 @@ export interface AuthContextProps {
   isAuthenticated: boolean;
   loading: boolean;
   logout: () => void;
-  refreshUser: () => Promise<void>;
+  refreshUser: (reason?: string) => Promise<boolean>;
 }
 
 export interface AuthUser {

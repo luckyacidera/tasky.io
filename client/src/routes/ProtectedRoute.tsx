@@ -11,6 +11,13 @@ const ProtectedRoute = ({
   userRole,
   redirectPath = '/forbidden',
 }: ProtectedRouteProps) => {
+  console.debug('[Auth] ProtectedRoute', {
+    allowedRoles,
+    userRole,
+    redirectPath,
+    authorized: !!userRole && allowedRoles.includes(userRole),
+  });
+
   if (!userRole || !allowedRoles.includes(userRole)) {
     return <Navigate to={redirectPath} replace />;
   }

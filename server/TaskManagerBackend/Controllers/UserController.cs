@@ -1,6 +1,7 @@
 ﻿using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using TaskManagerBackend.DTOs.SearchFilters;
 using TaskManagerBackend.DTOs.User;
 using TaskManagerBackend.Helpers;
@@ -12,10 +13,12 @@ using TaskManagerBackend.Services.Interfaces;
 public class UserController : ControllerBase
 {
     private readonly IUserService _userService;
+    private readonly ILogger<UserController> _logger;
 
-    public UserController(IUserService userService)
+    public UserController(IUserService userService, ILogger<UserController> logger)
     {
         _userService = userService;
+        _logger = logger;
     }
 
 
@@ -29,19 +32,25 @@ public class UserController : ControllerBase
     [HttpPost("Login")]
     public async Task<IActionResult> Login(LoginRequestDto loginRequestDto)
     {
+        _logger.LogInformation("Login requested for {Username}. Scheme: {Scheme}. Origin: {Origin}", loginRequestDto.Username, Request.Scheme, Request.Headers.Origin.ToString());
         var response = await _userService.LoginAsync(loginRequestDto);
         if (!response.Success || response.Data is not LoginResponseDto loginData)
             return Unauthorized(response);
 
+        var useSecureCookie = Request.IsHttps;
+        var sameSiteMode = useSecureCookie ? SameSiteMode.None : SameSiteMode.Lax;
+
         HttpContext.Response.Cookies.Append("jwt", loginData.JwtToken, new CookieOptions
         {
             HttpOnly = true,
-            Secure = true,
-            SameSite = SameSiteMode.Strict,
+            Secure = useSecureCookie,
+            SameSite = sameSiteMode,
             Expires = loginData.TokenExpiration
         });
 
-        return Ok(ApiResponse.SuccessResponse("Login successful"));
+        _logger.LogInformation("Login cookie issued for {Username}. Secure: {Secure}. SameSite: {SameSite}. Expires: {Expires}", loginRequestDto.Username, useSecureCookie, sameSiteMode, loginData.TokenExpiration);
+
+        return Ok(ApiResponse.SuccessResponse(loginData, "Login successful"));
     }
 
     [Authorize(Roles ="Admin")]
@@ -58,9 +67,13 @@ public class UserController : ControllerBase
 
 
 
+    [Authorize]
     [HttpGet("CurrentUser")]
     public async Task<IActionResult> CurrentUser()
     {
+        _logger.LogInformation("CurrentUser requested. Authenticated: {Authenticated}. NameIdentifier present: {HasNameIdentifier}",
+            User.Identity?.IsAuthenticated ?? false,
+            User.Claims.Any(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier));
         var response = await _userService.GetCurrentUserAsync(User);
         return response.Success ? Ok(response) : Unauthorized(response);
     }

@@ -7,7 +7,7 @@ export async function getUsers(
   pageSize: number,
   search: string
 ) {
-  const response = await api.get("/User/AllUsers", {
+  const response = await api.get("/api/User/AllUsers", {
     params: {
       isActive,
       page,
@@ -22,6 +22,6 @@ export async function getUsers(
 
 
 export const toggleUserStatus = async (userId: string): Promise<ApiResponse> => {
-  const response = await api.patch(`/User/ToggleStatus/${userId}`);
+  const response = await api.patch(`/api/User/ToggleStatus/${userId}`);
   return response.data;
 };

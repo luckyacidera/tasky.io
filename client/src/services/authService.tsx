@@ -9,12 +9,12 @@ export interface RegisterDto {
 }
 
 export const registerUser = async (data: RegisterDto) => {
-  const response = await api.post("/User/Register", data);
+  const response = await api.post("/api/User/Register", data);
   return response;
 };
 
 // src/api/api.ts
 export const loginUser = async (data: LoginDto): Promise<LoginResponse> => {
-  const response = await api.post<LoginResponse>("/User/Login", data);
+  const response = await api.post<LoginResponse>("/api/User/Login", data);
   return response.data;
 };

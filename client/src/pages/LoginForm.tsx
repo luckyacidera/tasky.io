@@ -1,6 +1,6 @@
 // src/components/LoginForm.tsx
 import React, { useState } from "react";
-import api from "../api/api";
+import api, { AUTH_TOKEN_KEY } from "../api/api";
 import {
   Form,
   Button,
@@ -14,10 +14,14 @@ import {
 import { motion } from "framer-motion";
 import { Mail, EyeOff, Eye } from "react-feather";
 import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import "../styles/LoginForm.css";
 import type { LoginDto, LoginResponse } from "../interfaces/auth";
+import { useAuth } from "../context/AuthContext";
 
 const LoginForm: React.FC = () => {
+  const navigate = useNavigate();
+  const { refreshUser } = useAuth();
   const [form, setForm] = useState<LoginDto>({
     username: "",
     password: "",
@@ -39,12 +43,39 @@ const LoginForm: React.FC = () => {
     setLoading(true);
 
     try {
-      const response = await api.post<LoginResponse>("/User/Login", form);
+      const response = await api.post<LoginResponse>("/api/User/Login", form);
+      console.debug('[Auth] login:response', {
+        status: response.status,
+        success: response.data?.success,
+        data: response.data,
+      });
 
       if (response.data.success) {
+        const token = response.data.data?.jwtToken;
+
+        console.debug('[Auth] login:token', {
+          hasToken: !!token,
+          tokenExpiration: response.data.data?.tokenExpiration,
+        });
+
+        if (!token) {
+          setError(["Login succeeded, but no JWT token was returned."]);
+          return;
+        }
+
+        localStorage.setItem(AUTH_TOKEN_KEY, token);
         setSuccess("Login successful! Redirecting...");
-        localStorage.setItem("authToken", response.data.token || "");
-        setTimeout(() => (window.location.href = "/dashboard"), 1500);
+
+        const authenticated = await refreshUser('post-login');
+        console.debug('[Auth] login:post-refresh', { authenticated });
+
+        if (!authenticated) {
+          setError(["Login succeeded, but the session could not be restored."]);
+          setSuccess(null);
+          return;
+        }
+
+        navigate("/dashboard", { replace: true });
       } else {
         const errors = response.data.errors ?? [
           response.data.message ?? "Login failed",
@@ -52,6 +83,7 @@ const LoginForm: React.FC = () => {
         setError(errors);
       }
     } catch (err: any) {
+      console.debug('[Auth] login:error', err);
       if (err.response?.data?.errors) {
         setError(err.response.data.errors);
       } else {

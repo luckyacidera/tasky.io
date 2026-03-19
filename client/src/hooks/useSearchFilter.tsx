@@ -16,16 +16,28 @@ export default function useSearchFilters() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    console.debug("[Filters] useSearchFilters:load:start");
+
     fetchSearchFilters()
       .then((data) => {
+        console.debug("[Filters] useSearchFilters:load:success", {
+          statuses: data.statuses.length,
+          priorities: data.priorities.length,
+          categories: data.categories.length,
+        });
         setFilters({
-          statuses: data.statuses.map((s) => s.name),
-          priorities: data.priorities.map((p) => p.name),
-          categories: data.categories.map((c) => c.name),
+          statuses: (data.statuses ?? []).map((s) => s.name),
+          priorities: (data.priorities ?? []).map((p) => p.name),
+          categories: (data.categories ?? []).map((c) => c.name),
         });
       })
       .catch((err) => {
-        console.error(err);
+        console.error("[Filters] useSearchFilters:load:error", err);
+        setFilters({
+          statuses: [],
+          priorities: [],
+          categories: [],
+        });
         setError("Failed to load filters");
       })
       .finally(() => setLoading(false));
