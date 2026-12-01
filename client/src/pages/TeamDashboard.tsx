@@ -1,239 +1,49 @@
-import React, { useEffect, useState } from "react";
-import { Button, Form, Spinner } from "react-bootstrap";
-import TeamMemberCardView from "../components/TeamMemberCardView";
-import TeamMemberListView from "../components/TeamMemberListView";
-import useToggleUserStatus from "../hooks/useToggleUserStatus";
-import useUsers from "../hooks/useUsers";
-import type { User } from "../interfaces/user";
-import "../styles/TeamDashboard.css";
+import { confirmAction, notify } from '../utils/feedback';
+import { useState } from 'react';
+import { Search, ArrowLeft, ArrowRight } from 'react-feather';
+import useUsers from '../hooks/useUsers';
+import { toggleUserStatus } from '../services/userService';
+import '../styles/TaskTable.css';
+import '../styles/TeamDashboard.css';
 
-const TeamDashboard: React.FC = () => {
-  const [statusFilter, setStatusFilter] = useState("");
-  const [viewMode, setViewMode] = useState<"list" | "card">("list");
+import '../styles/Dashboard.css';
+
+export default function TeamDashboard() {
+  const [filter, setFilter] = useState('');
+  const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [tasksPerPage, setTasksPerPage] = useState(viewMode === "list" ? 5 : 6);
+  const [working, setWorking] = useState<string | null>(null);
+  const setFeedback = (message: string, type: 'success' | 'error' = 'success') => { if (message) notify(message, type); };
+  const { data, loading, error, refetch } = useUsers(filter, page, 10, query);
+  const users = data?.items || [];
+  const totalPages = Math.max(1, Math.ceil((data?.totalCount || 0) / 10));
 
-  const { data, loading } = useUsers(statusFilter, page, tasksPerPage, search);
-  const [users, setUsers] = useState<User[]>([]);
-  const totalCount = data?.totalCount ?? 0;
-  const totalPages = tasksPerPage === 0 ? 1 : Math.ceil(totalCount / tasksPerPage);
-  const { handleToggleStatus } = useToggleUserStatus();
+  async function switchStatus(id: string, active: boolean) {
+    if (active && !await confirmAction('Deactivate this account? The user will be unable to sign in.')) return;
+    setWorking(id);setFeedback('');
+    try {
+      const response = await toggleUserStatus(id);
+      setFeedback(response.success ? 'Account status updated' : response.message || 'Unable to update account', response.success ? 'success' : 'error');
+      await refetch();
+    } catch { setFeedback('Unable to update account status', 'error'); }
+    finally { setWorking(null); }
+  }
 
- const paginatedUsers = users;
+  return <div className="tasky-team-page">
+    <div className="tasky-page-head"><div><div className="tasky-eyebrow">WORKSPACE / TEAM</div><h1>Team members</h1><p>Review members and manage account access.</p></div></div>
+    <div className="tasky-task-toolbar"><div className="tasky-task-search"><Search size={16}/><input placeholder="Search name or email" aria-label="Search team" value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/></div>
+      <label className="tasky-team-filter">Status <select aria-label="Filter by account status" value={filter} onChange={e=>{setFilter(e.target.value);setPage(1);}}><option value="">All members</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label></div>
 
-  useEffect(() => {
-    if (data?.items) {
-      setUsers(data.items);
-    }
-  }, [data]);
-
-  const handleFilterChange = (key: "status", value: string) => {
-    if (key === "status") setStatusFilter(value);
-    setPage(1);
-  };
-
-  const handleViewChange = (newView: "list" | "card") => {
-    setViewMode(newView);
-    setTasksPerPage(newView === "list" ? 5 : 6);
-    setPage(1);
-  };
-
-  const toggleStatus = (id: string) => {
-  const user = users.find((u) => u.id === id);
-  if (!user) return;
-
-  handleToggleStatus(user.id, user.isActive, () => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === id ? { ...u, isActive: !u.isActive } : u
-      )
-    );
-  });
-};
-
-  const handleEdit = (user: User) => {
-    console.log("Edit user:", user);
-  };
-
-  const handleDelete = (id: string) => {
-    console.log("Delete not persisted. This should call an API.");
-  };
-
-  const getPageList = () => {
-    const maxPageButtons = 5;
-    if (totalPages <= maxPageButtons) return Array.from({ length: totalPages }, (_, i) => i + 1);
-
-    const half = Math.floor(maxPageButtons / 2);
-    let start = Math.max(2, page - half + 1);
-    let end = Math.min(totalPages - 1, start + maxPageButtons - 3);
-
-    if (end - start < maxPageButtons - 3) {
-      start = Math.max(2, end - (maxPageButtons - 3));
-    }
-
-    const pages: (number | string)[] = [1];
-    if (start > 2) pages.push("...");
-    for (let i = start; i <= end; i++) pages.push(i);
-    if (end < totalPages - 1) pages.push("...");
-    if (totalPages > 1) pages.push(totalPages);
-    return pages;
-  };
-
-  return (
-    <div className="card border-0 shadow-sm">
-      <div className="card-body">
-        <div className="task-table-wrapper px-3 py-4">
-          {/* Header */}
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <h4 className="font-poppins mb-0 fs-5 fs-md-4 fs-lg-3">Team Members</h4>
-            <div>
-              <Button
-                variant={viewMode === "list" ? "primary" : "outline-secondary"}
-                className="me-2"
-                size="sm"
-                style={{
-                  backgroundColor: viewMode === "list" ? "#6a6dfb" : undefined,
-                  borderColor: "#6a6dfb",
-                }}
-                onClick={() => handleViewChange("list")}
-              >
-                <i className="bi bi-list"></i> List
-              </Button>
-              <Button
-                variant={viewMode === "card" ? "primary" : "outline-secondary"}
-                size="sm"
-                style={{
-                  backgroundColor: viewMode === "card" ? "#6a6dfb" : undefined,
-                  borderColor: "#6a6dfb",
-                }}
-                onClick={() => handleViewChange("card")}
-              >
-                <i className="bi bi-grid-3x3-gap"></i> Cards
-              </Button>
-            </div>
-          </div>
-
-          {/* Filters */}
-          <div className="mb-3">
-            <div className="row g-2 mb-2">
-              <div className="col-md">
-                <Form.Select
-                  value={statusFilter}
-                  onChange={(e) => handleFilterChange("status", e.target.value)}
-                >
-                  <option value="">Select Status</option>
-                  <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
-                </Form.Select>
-              </div>
-              <div className="col-md"></div>
-            </div>
-
-            <hr className="border border-dark my-5" />
-
-            {/* Controls */}
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 justify-content-center justify-content-sm-between text-center">
-              <Form.Select
-                value={tasksPerPage}
-                onChange={(e) => {
-                  const value = parseInt(e.target.value, 10);
-                  setTasksPerPage(value);
-                  setPage(1);
-                }}
-              >
-                {viewMode === "list" ? (
-                  <>
-                    <option value={5}>5 per page</option>
-                    <option value={10}>10 per page</option>
-                    <option value={20}>20 per page</option>
-                    <option value={50}>50 per page</option>
-                    <option value={0}>All</option>
-                  </>
-                ) : (
-                  <>
-                    <option value={6}>6 per page</option>
-                    <option value={12}>12 per page</option>
-                    <option value={18}>18 per page</option>
-                    <option value={0}>All</option>
-                  </>
-                )}
-              </Form.Select>
-
-              <Form.Control
-                type="text"
-                placeholder="Search Members"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* View Section */}
-          {loading ? (
-            <div className="text-center py-5">
-              <Spinner animation="border" variant="primary" />
-            </div>
-          ) : paginatedUsers.length === 0 ? (
-            <div className="text-center py-5 text-muted">No members found.</div>
-          ) : viewMode === "list" ? (
-            <TeamMemberListView
-              users={paginatedUsers}
-              toggleStatus={toggleStatus}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-            />
-          ) : (
-            <TeamMemberCardView
-              users={paginatedUsers}
-              toggleStatus={toggleStatus}
-            />
-          )}
-
-          {/* Pagination */}
-          {tasksPerPage !== 0 && totalPages > 1 && (
-            <nav className="mt-3">
-              <ul className="pagination justify-content-center">
-                <li className={`page-item ${page === 1 ? "disabled" : ""}`}>
-                  <button className="page-link" onClick={() => setPage(1)} disabled={page === 1}>
-                    &laquo;
-                  </button>
-                </li>
-                <li className={`page-item ${page === 1 ? "disabled" : ""}`}>
-                  <button className="page-link" onClick={() => setPage(page - 1)} disabled={page === 1}>
-                    &lsaquo;
-                  </button>
-                </li>
-                {getPageList().map((p, i) =>
-                  typeof p === "string" ? (
-                    <li key={i} className="page-item disabled">
-                      <span className="page-link">…</span>
-                    </li>
-                  ) : (
-                    <li key={i} className={`page-item ${page === p ? "active" : ""}`}>
-                      <button className="page-link" onClick={() => setPage(p)}>
-                        {p}
-                      </button>
-                    </li>
-                  )
-                )}
-                <li className={`page-item ${page === totalPages ? "disabled" : ""}`}>
-                  <button className="page-link" onClick={() => setPage(page + 1)} disabled={page === totalPages}>
-                    &rsaquo;
-                  </button>
-                </li>
-                <li className={`page-item ${page === totalPages ? "disabled" : ""}`}>
-                  <button className="page-link" onClick={() => setPage(totalPages)} disabled={page === totalPages}>
-                    &raquo;
-                  </button>
-                </li>
-              </ul>
-            </nav>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default TeamDashboard;
+    {error && <p role="alert" className="tasky-team-feedback">{error} <button type="button" onClick={() => void refetch()}>Retry</button></p>}
+    <div className="tasky-table-heading"><div><h2>Member directory</h2><p>{data?.totalCount || 0} total members</p></div></div>
+    <div className="tasky-table-scroll"><table className="tasky-data-table tasky-member-table"><thead><tr><th>Member</th><th>Email</th><th>Assigned tasks</th><th>Status</th><th>Access</th></tr></thead><tbody>
+      {loading ? <tr><td colSpan={5}>Loading members…</td></tr> : error ? <tr><td colSpan={5}>Member list unavailable.</td></tr> : users.length ? users.map(member => <tr key={member.id}>
+        <td><strong>{member.firstName} {member.lastName}</strong></td><td>{member.email}</td>
+        <td className="tasky-mono">{(member.taskStatusCounts || []).reduce((sum, entry)=>sum+entry.count,0)}</td>
+        <td><span className="tasky-status-label"><span className={`tasky-status-dot ${member.isActive?'team-active':''}`}/>{member.isActive?'Active':'Inactive'}</span></td>
+        <td><button className="tasky-team-toggle" disabled={working===member.id} onClick={()=>void switchStatus(member.id,member.isActive)}>{member.isActive?'Deactivate':'Activate'}</button></td>
+      </tr>) : <tr><td colSpan={5}>No members match the current filters.</td></tr>}
+    </tbody></table></div>
+    <div className="tasky-pagination"><span>{data?.totalCount || 0} members</span><div><button disabled={page<=1} onClick={()=>setPage(p=>p-1)} aria-label="Previous page"><ArrowLeft size={16}/></button><span>Page {page} of {totalPages}</span><button disabled={page>=totalPages} onClick={()=>setPage(p=>p+1)} aria-label="Next page"><ArrowRight size={16}/></button></div></div>
+  </div>;
+}

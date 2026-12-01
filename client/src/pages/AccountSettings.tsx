@@ -1,254 +1,66 @@
-import React, { useState } from 'react';
-import { Container, Row, Col, Card, Nav, Form, Button, Image, Alert } from 'react-bootstrap';
-import 'bootstrap/dist/css/bootstrap.min.css';
+import { useState, type FormEvent } from 'react';
+import axios from 'axios';
+import { Check } from 'react-feather';
+import api from '../api/api';
+import { useAuth } from '../context/AuthContext';
+import '../styles/Account.css';
 
-const AccountSettings = () => {
-  const [activeTab, setActiveTab] = useState('account');
+function getError(error: unknown) {
+  if (axios.isAxiosError<{ message?: string; errors?: string[] }>(error))
+    return error.response?.data?.errors?.join('. ') || error.response?.data?.message || 'Request failed';
+  return 'An unexpected error occurred';
+}
 
-  const [formData, setFormData] = useState({
-    firstName: 'Lucky',
-    lastName: 'Acidera',
-    email: 'lucky@tasky.com',
-  });
+import '../styles/Dashboard.css';
 
-  const [passwords, setPasswords] = useState({
-    newPassword: '',
-    confirmPassword: '',
-  });
+export default function AccountSettings() {
+  const { user, refreshUser } = useAuth();
+  const [firstName, setFirstName] = useState(user?.firstName ?? '');
+  const [lastName, setLastName] = useState(user?.lastName ?? '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const handleFormChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPasswords({ ...passwords, [e.target.name]: e.target.value });
-  };
-
-  const isPasswordValid = passwords.newPassword.length >= 8 &&
-    /[A-Z]/.test(passwords.newPassword) &&
-    /[\W_]/.test(passwords.newPassword);
-
-  return (
-    <Container fluid className="" style={{ background: '#f8f9fa', minHeight: '100vh' }}>
-      <Row className="justify-content-center">
-        {/* Profile Card - Modernized */}
-        <Col md={4} className="mb-4">
-          <Card className="border-0 shadow-lg" style={{ borderRadius: '15px', overflow: 'hidden' }}>
-            <div style={{ 
-              height: '100px', 
-              background: 'linear-gradient(135deg, #6a6dfb 0%, #ee534f 100%)' 
-            }}></div>
-            <Card.Body className="text-center pt-0">
-              <div style={{ marginTop: '-50px' }}>
-                <Image
-                  src="https://randomuser.me/api/portraits/men/32.jpg"
-                  roundedCircle
-                  style={{ 
-                    width: '100px', 
-                    height: '100px', 
-                    border: '4px solid white',
-                    objectFit: 'cover'
-                  }}
-                  className="shadow"
-                />
-              </div>
-              <h4 className="mt-3 mb-1" style={{ fontWeight: '600' }}>{formData.firstName} {formData.lastName}</h4>
-              <span className="text-muted d-block mb-3">User</span>
-              
-              <div className="d-flex justify-content-around mt-4 text-center">
-                <div>
-                  <h5 style={{ color: '#6a6dfb', fontWeight: '700' }}>1.23k</h5>
-                  <small className="text-muted">Task Done</small>
-                </div>
-                <div>
-                  <h5 style={{ color: '#ee534f', fontWeight: '700' }}>568</h5>
-                  <small className="text-muted">Project Done</small>
-                </div>
-              </div>
-              
-              <hr className="my-4" />
-              
-              <div className="text-start px-3">
-                <div className="d-flex align-items-center mb-3">
-                  <i className="bi bi-envelope me-2" style={{ color: '#6a6dfb' }}></i>
-                  <span>{formData.email}</span>
-                </div>
-                <div className="d-flex align-items-center mb-3">
-                  <i className="bi bi-check-circle me-2" style={{ color: '#6a6dfb' }}></i>
-                  <span>Active</span>
-                </div>
-                <div className="d-flex align-items-center">
-                  <i className="bi bi-person-badge me-2" style={{ color: '#6a6dfb' }}></i>
-                  <span>Author</span>
-                </div>
-              </div>
-              
-              <div className="d-flex justify-content-between mt-4">
-                <Button 
-                  variant="outline-danger"
-                  size="sm"
-                  className="text-danger border-danger rounded px-4 py-2"
-                  style={{ transition: 'all 0.2s ease-in-out' }}
-                  onMouseEnter={(e) => e.currentTarget.classList.add('bg-danger', 'text-white')}
-                  onMouseLeave={(e) => e.currentTarget.classList.remove('bg-danger', 'text-white')}
-                  >
-                  Suspend
-                  </Button>
-              </div>
-            </Card.Body>
-          </Card>
-        </Col>
-
-        {/* Settings Form - Modernized */}
-        <Col md={8}>
-          <Card className="border-0 shadow-lg" style={{ borderRadius: '15px' }}>
-            <Card.Header className="border-0 bg-white">
-              <Nav variant="pills" activeKey={activeTab} onSelect={(k) => setActiveTab(k || 'account')}>
-                <Nav.Item>
-                  <Nav.Link 
-                    eventKey="account" 
-                    style={{ 
-                      color: activeTab === 'account' ? 'white' : '#6a6dfb',
-                      backgroundColor: activeTab === 'account' ? '#6a6dfb' : 'transparent',
-                      borderRadius: '8px',
-                      marginRight: '8px'
-                    }}
-                  >
-                    Account
-                  </Nav.Link>
-                </Nav.Item>
-                <Nav.Item>
-                  <Nav.Link 
-                    eventKey="privacy" 
-                    style={{ 
-                      color: activeTab === 'privacy' ? 'white' : '#6a6dfb',
-                      backgroundColor: activeTab === 'privacy' ? '#6a6dfb' : 'transparent',
-                      borderRadius: '8px'
-                    }}
-                  >
-                    Privacy
-                  </Nav.Link>
-                </Nav.Item>
-              </Nav>
-            </Card.Header>
-            <Card.Body>
-              {activeTab === 'account' && (
-                <Form>
-                  <h5 className="mb-4" style={{ color: '#6a6dfb', fontWeight: '600' }}>Profile Information</h5>
-                  
-                  <Form.Group className="mb-4">
-                    <Form.Label>First Name</Form.Label>
-                    <Form.Control
-                      type="text"
-                      name="firstName"
-                      value={formData.firstName}
-                      onChange={handleFormChange}
-                      style={{ borderRadius: '8px', padding: '0.75rem 1rem' }}
-                    />
-                  </Form.Group>
-                  
-                  <Form.Group className="mb-4">
-                    <Form.Label>Last Name</Form.Label>
-                    <Form.Control
-                      type="text"
-                      name="lastName"
-                      value={formData.lastName}
-                      onChange={handleFormChange}
-                      style={{ borderRadius: '8px', padding: '0.75rem 1rem' }}
-                    />
-                  </Form.Group>
-                  
-                  <Form.Group className="mb-4">
-                    <Form.Label>Email</Form.Label>
-                    <Form.Control
-                      type="email"
-                      name="email"
-                      value={formData.email}
-                      onChange={handleFormChange}
-                      style={{ borderRadius: '8px', padding: '0.75rem 1rem' }}
-                    />
-                  </Form.Group>
-                  
-                  <Button 
-                    variant="primary" 
-                    style={{ 
-                      backgroundColor: '#6a6dfb', 
-                      borderColor: '#6a6dfb',
-                      borderRadius: '8px',
-                      padding: '0.5rem 2rem',
-                      fontWeight: '500'
-                    }}
-                  >
-                    Save Changes
-                  </Button>
-                </Form>
-              )}
-
-              {activeTab === 'privacy' && (
-                <Form>
-                  <h5 className="mb-4" style={{ color: '#6a6dfb', fontWeight: '600' }}>Password Settings</h5>
-                  
-                  <Alert variant="warning" style={{ borderRadius: '8px', borderLeft: '4px solid #ee534f' }}>
-                    <div className="d-flex align-items-center">
-                      <i className="bi bi-exclamation-triangle-fill me-2" style={{ color: '#ee534f' }}></i>
-                      <strong>Password Requirements</strong>
-                    </div>
-                    <ul className="mt-2 mb-0">
-                      <li>Minimum 8 characters long</li>
-                      <li>At least one uppercase letter</li>
-                      <li>At least one special character</li>
-                    </ul>
-                  </Alert>
-                  
-                  <Form.Group className="mb-4">
-                    <Form.Label>New Password</Form.Label>
-                    <Form.Control
-                      type="password"
-                      name="newPassword"
-                      value={passwords.newPassword}
-                      onChange={handlePasswordChange}
-                      style={{ borderRadius: '8px', padding: '0.75rem 1rem' }}
-                    />
-                    {passwords.newPassword && !isPasswordValid && (
-                      <small className="text-danger">Password doesn't meet requirements</small>
-                    )}
-                  </Form.Group>
-                  
-                  <Form.Group className="mb-4">
-                    <Form.Label>Confirm New Password</Form.Label>
-                    <Form.Control
-                      type="password"
-                      name="confirmPassword"
-                      value={passwords.confirmPassword}
-                      onChange={handlePasswordChange}
-                      style={{ borderRadius: '8px', padding: '0.75rem 1rem' }}
-                    />
-                    {passwords.confirmPassword && passwords.newPassword !== passwords.confirmPassword && (
-                      <small className="text-danger">Passwords don't match</small>
-                    )}
-                  </Form.Group>
-                  
-                  <Button 
-                    variant="primary" 
-                    disabled={!isPasswordValid || passwords.newPassword !== passwords.confirmPassword}
-                    style={{ 
-                      backgroundColor: '#6a6dfb', 
-                      borderColor: '#6a6dfb',
-                      borderRadius: '8px',
-                      padding: '0.5rem 2rem',
-                      fontWeight: '500'
-                    }}
-                  >
-                    Change Password
-                  </Button>
-                </Form>
-              )}
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
-    </Container>
-  );
-};
-
-export default AccountSettings;
+  async function updateProfile(event: FormEvent) {
+    event.preventDefault(); setError(''); setMessage(''); setSaving(true);
+    try {
+      const result = await api.patch('/api/User/Profile', { firstName, lastName });
+      if (!result.data?.success) { setError(result.data?.message || 'Could not update profile'); return; }
+      await refreshUser('profile-update');
+      setMessage('Profile updated');
+    } catch (reason) { setError(getError(reason)); }
+    finally { setSaving(false); }
+  }
+  async function updatePassword(event: FormEvent) {
+    event.preventDefault(); setError(''); setMessage('');
+    if (newPassword !== confirmPassword) { setError('New passwords do not match'); return; }
+    setSaving(true);
+    try {
+      const result = await api.post('/api/User/ChangePassword', { currentPassword, newPassword });
+      if (!result.data?.success) { setError(result.data?.errors?.join('. ') || 'Unable to change password'); return; }
+      setCurrentPassword(''); setNewPassword(''); setConfirmPassword(''); setMessage('Password changed');
+    } catch (reason) { setError(getError(reason)); }
+    finally { setSaving(false); }
+  }
+  return <div className="tasky-account-page">
+    <div className="tasky-page-head"><div><div className="tasky-eyebrow">WORKSPACE / SETTINGS</div><h1>Account settings</h1><p>Manage your personal information and password.</p></div></div>
+    <div className="tasky-account-intro"><div className="tasky-account-avatar">{`${user?.firstName?.[0] || ''}${user?.lastName?.[0] || ''}`.toUpperCase()}</div><div><strong>{user?.firstName} {user?.lastName}</strong><span>{user?.email}</span><small>{user?.role === 'Admin' ? 'Administrator' : 'Member'} account</small></div></div>
+    {error && <p className="tasky-settings-message error" role="alert">{error}</p>}
+    {message && <p className="tasky-settings-message" role="status"><Check size={15}/>{message}</p>}
+    <div className="tasky-account-settings-grid">
+      <section className="tasky-settings-section"><div><h2>Profile information</h2><p>Your name appears on task assignments and comments.</p></div>
+        <form onSubmit={updateProfile}><label htmlFor="profile-first">First name</label><input id="profile-first" required maxLength={80} value={firstName} onChange={e=>setFirstName(e.target.value)}/>
+        <label htmlFor="profile-last">Last name</label><input id="profile-last" required maxLength={80} value={lastName} onChange={e=>setLastName(e.target.value)}/>
+        <label htmlFor="profile-email">Email address</label><input id="profile-email" type="email" readOnly value={user?.email || ''}/><small className="tasky-field-help">Contact an administrator to change your account email.</small>
+        <button className="tasky-settings-save" disabled={saving}>Save changes</button></form></section>
+      <section className="tasky-settings-section"><div><h2>Change password</h2><p>Use your current password to verify the change.</p></div>
+        <form onSubmit={updatePassword}><label htmlFor="current-pass">Current password</label><input id="current-pass" type="password" autoComplete="current-password" required value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/>
+        <label htmlFor="new-pass">New password</label><input id="new-pass" type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={e=>setNewPassword(e.target.value)}/><small className="tasky-field-help">8+ characters including uppercase, lowercase, and a number.</small>
+        <label htmlFor="confirm-new">Confirm new password</label><input id="confirm-new" type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)}/>
+        <button className="tasky-settings-save" disabled={saving}>Update password</button></form></section>
+    </div>
+  </div>;
+}

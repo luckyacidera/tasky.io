@@ -1,379 +1,51 @@
-import React, { useState } from "react";
-import api from "../api/api";
-import {
-  Form,
-  Button,
-  Alert,
-  Container,
-  Card,
-  FloatingLabel,
-  Spinner,
-  Stack,
-} from "react-bootstrap";
-import { motion } from "framer-motion";
-import { User, Mail, Lock, Shield, Eye, EyeOff } from "react-feather";
-import { Link } from "react-router-dom";
-import PrivacyTermsModal from "../components/PrivacyTermsModal";
-import "../styles/RegisterForm.css";
-import { registerUser } from "../services/authService";
-import { type RegisterFormState } from "../interfaces/auth";
+import BrandLogo from '../components/BrandLogo';
+import { useState, type FormEvent } from 'react';
+import axios from 'axios';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, Eye, EyeOff } from 'react-feather';
+import { registerUser } from '../services/authService';
+import PrivacyTermsModal from '../components/PrivacyTermsModal';
+import '../styles/Auth.css';
 
-const RegisterForm: React.FC = () => {
-  const [form, setForm] = useState<RegisterFormState>({
-    firstName: "",
-    lastName: "",
-    username: "",
-    password: "",
-    confirmPassword: "",
-    agree: false,
-  });
+export default function RegisterForm() {
+  const [form, setForm] = useState({ firstName: '', lastName: '', username: '', password: '', confirmPassword: '' });
+  const [agree, setAgree] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
 
-  const [error, setError] = useState<string[] | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [showModal, setShowModal] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value, type, checked } = e.target;
-    setForm((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-
-    if (form.password !== form.confirmPassword) {
-      setError(["Passwords do not match"]);
-      return;
-    }
-
-    if (!form.agree) {
-      setError(["You must agree to the privacy policy and terms."]);
-      return;
-    }
-
-    setLoading(true);
-
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    if (form.password !== form.confirmPassword) { setError('Passwords do not match'); return; }
+    if (!agree) { setError('Review and accept the terms to continue'); return; }
+    setBusy(true);
     try {
-      const response = await registerUser({
-        firstName: form.firstName,
-        lastName: form.lastName,
-        username: form.username,
-        password: form.password,
-      });
+      const response = await registerUser(form);
+      if (!response.data?.success) { setError(response.data?.message || 'Unable to create account'); return; }
+      navigate('/login', { replace: true });
+    } catch (reason: unknown) {
+      if (axios.isAxiosError<{message?: string; errors?: string[]}>(reason))
+        setError(reason.response?.data?.errors?.join('. ') || reason.response?.data?.message || 'Registration failed');
+      else setError('Registration failed. Try again.');
+    } finally { setBusy(false); }
+  }
 
-      if (response.status === 400 && response.data?.errors) {
-        const registerErrors = Object.values(
-          response.data.errors
-        ).flat() as string[];
-        setError(registerErrors);
-      } else if (response.data.success) {
-        setSuccess("Registration successful! Redirecting to login...");
-        setTimeout(() => {
-          window.location.href = "/login";
-        }, 1000);
-      } else {
-        setError(["Registration failed"]);
-      }
-    } catch (err) {
-      setError(["An unexpected error occurred."]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5 }}
-    >
-      <Container fluid className="d-flex justify-content-center align-items-center min-vh-100 px-3">
-        <Card
-          className="shadow-lg border-0 rounded-4 overflow-hidden"
-          style={{ width: "100%", maxWidth: 500 }}
-        >
-          <div className="gradient-bg" style={{ height: "8px" }}></div>
-          <Card.Body className="p-4 p-md-5">
-            <motion.div
-              initial={{ y: -20 }}
-              animate={{ y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="text-center mb-4"
-            >
-              <h3 className="fw-bold mb-3">Adventure starts here</h3>
-              <p className="text-muted">
-                Make your task management easy and fun!
-              </p>
-            </motion.div>
-
-            {error && (
-              <Alert variant="danger" className="border-0 rounded-3 small">
-                <ul className="mb-0 ps-3">
-                  {error.map((msg, i) => (
-                    <li key={i}>{msg}</li>
-                  ))}
-                </ul>
-              </Alert>
-            )}
-
-            {success && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-              >
-                <Alert variant="success" className="border-0 rounded-3">
-                  {success}
-                </Alert>
-              </motion.div>
-            )}
-
-            <Form onSubmit={handleSubmit}>
-              <Stack gap={1}>
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.3 }}
-                >
-                  <FloatingLabel
-                    controlId="firstName"
-                    label="First Name"
-                    className="mb-3"
-                  >
-                    <Form.Control
-                      type="text"
-                      name="firstName"
-                      value={form.firstName}
-                      onChange={handleChange}
-                      placeholder=" "
-                      required
-                      className="form-control-sm border-2 rounded-3"
-                      style={{
-                        height: "calc(3.5rem + 2px)",
-                        paddingTop: "1.625rem",
-                      }}
-                    />
-                    <User className="input-icon" size={18} />
-                  </FloatingLabel>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.35 }}
-                >
-                  <FloatingLabel
-                    controlId="lastName"
-                    label="Last Name"
-                    className="mb-3"
-                  >
-                    <Form.Control
-                      type="text"
-                      name="lastName"
-                      value={form.lastName}
-                      onChange={handleChange}
-                      placeholder=" "
-                      required
-                      className="form-control-sm border-2 rounded-3"
-                      style={{
-                        height: "calc(3.5rem + 2px)",
-                        paddingTop: "1.625rem",
-                      }}
-                    />
-                    <User className="input-icon" size={18} />
-                  </FloatingLabel>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.4 }}
-                >
-                  <FloatingLabel
-                    controlId="username"
-                    label="Email"
-                    className="mb-3"
-                  >
-                    <Form.Control
-                      type="email"
-                      name="username"
-                      value={form.username}
-                      onChange={handleChange}
-                      placeholder=""
-                      required
-                      className="form-control-sm border-2 rounded-3"
-                      style={{
-                        height: "calc(3.5rem + 2px)",
-                        paddingTop: "1.625rem",
-                      }}
-                    />
-                    <Mail className="input-icon" size={18} />
-                  </FloatingLabel>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.45 }}
-                >
-                  <FloatingLabel
-                    controlId="password"
-                    label="Password"
-                    className="mb-3"
-                  >
-                    <Form.Control
-                      type={showPassword ? "text" : "password"}
-                      name="password"
-                      value={form.password}
-                      onChange={handleChange}
-                      placeholder=" "
-                      required
-                      className="form-control-sm border-2 rounded-3 pe-5"
-                      style={{
-                        height: "calc(3.5rem + 2px)",
-                        paddingTop: "1.625rem",
-                      }}
-                    />
-                    <Button
-                      variant="link"
-                      className="position-absolute top-50 end-0 translate-middle-y me-2 pe-2 text-muted"
-                      onClick={() => setShowPassword(!showPassword)}
-                      tabIndex={-1}
-                      type="button"
-                    >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </Button>
-                  </FloatingLabel>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.5 }}
-                >
-                  <FloatingLabel
-                    controlId="confirmPassword"
-                    label="Confirm Password"
-                    className="mb-3"
-                  >
-                    <Form.Control
-                      type={showConfirmPassword ? "text" : "password"}
-                      name="confirmPassword"
-                      value={form.confirmPassword}
-                      onChange={handleChange}
-                      placeholder=" "
-                      required
-                      className="form-control-sm border-2 rounded-3 pe-4"
-                      style={{
-                        height: "calc(3.5rem + 2px)",
-                        paddingTop: "1.625rem",
-                      }}
-                    />
-                    <Button
-                      variant="link"
-                      className="position-absolute top-50 end-0 translate-middle-y me-2 pe-2 text-muted"
-                      onClick={() =>
-                        setShowConfirmPassword(!showConfirmPassword)
-                      }
-                      tabIndex={-1}
-                      type="button"
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff size={16} />
-                      ) : (
-                        <Eye size={16} />
-                      )}
-                    </Button>
-                  </FloatingLabel>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.55 }}
-                  className="mb-3"
-                >
-                  <Form.Check
-                    type="checkbox"
-                    id="agree"
-                    className="d-flex align-items-center"
-                  >
-                    <Form.Check.Input
-                      type="checkbox"
-                      name="agree"
-                      checked={form.agree}
-                      onChange={handleChange}
-                      className="me-2 mt-0"
-                    />
-                    <Form.Check.Label>
-                      I agree to{" "}
-                      <Button
-                        variant="link"
-                        className="text-decoration-none p-0"
-                        onClick={() => setShowModal(true)}
-                        style={{ color: "#6a6dfb" }}
-                      >
-                        privacy policy & terms
-                      </Button>
-                    </Form.Check.Label>
-                  </Form.Check>
-                  <PrivacyTermsModal
-                    show={showModal}
-                    onHide={() => setShowModal(false)}
-                  />
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.6 }}
-                >
-                  <Button
-                    type="submit"
-                    className="w-100 rounded-3 py-3 fw-bold"
-                    variant="primary"
-                    disabled={loading}
-                  >
-                    {loading ? (
-                      <Spinner animation="border" size="sm" role="status">
-                        <span className="visually-hidden">Loading...</span>
-                      </Spinner>
-                    ) : (
-                      "Sign Up"
-                    )}
-                  </Button>
-                </motion.div>
-              </Stack>
-            </Form>
-
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.65 }}
-              className="mt-4 pt-3 text-center border-top"
-            >
-              <Stack
-                direction="horizontal"
-                gap={1}
-                className="justify-content-center"
-              >
-                <span className="text-muted">Already have an account?</span>
-                <Link to="/login" className="text-decoration-none fw-bold">
-                  Sign in instead
-                </Link>
-              </Stack>
-            </motion.div>
-          </Card.Body>
-        </Card>
-      </Container>
-    </motion.div>
-  );
-};
-
-export default RegisterForm;
+  return <main className="tasky-auth-page tasky-register-page"><div className="tasky-auth-panel">
+    <div className="tasky-auth-brand"><BrandLogo/> tasky</div>
+    <div className="tasky-auth-label">NEW ACCOUNT</div><h1>Create your account</h1><p className="tasky-auth-intro">Set up your workspace in a few steps.</p>
+    <form className="tasky-auth-form" onSubmit={submit}>
+      {error && <div className="tasky-auth-error" role="alert">{error}</div>}
+      <div className="tasky-auth-pair"><div><label htmlFor="first-name">First name</label><input id="first-name" required autoComplete="given-name" value={form.firstName} onChange={e => setForm(v => ({...v,firstName:e.target.value}))}/></div><div><label htmlFor="last-name">Last name</label><input id="last-name" required autoComplete="family-name" value={form.lastName} onChange={e => setForm(v => ({...v,lastName:e.target.value}))}/></div></div>
+      <label htmlFor="register-email">Email address</label><input id="register-email" type="email" required autoComplete="email" value={form.username} onChange={e => setForm(v => ({...v,username:e.target.value}))}/>
+      <label htmlFor="register-pass">Password</label><div className="tasky-auth-password"><input id="register-pass" type={visible ? 'text' : 'password'} required minLength={8} autoComplete="new-password" value={form.password} onChange={e => setForm(v => ({...v,password:e.target.value}))}/><button type="button" onClick={() => setVisible(v=>!v)} aria-label={visible?'Hide password':'Show password'}>{visible?<EyeOff size={17}/>:<Eye size={17}/>}</button></div>
+      <small className="tasky-auth-hint">At least 8 characters, with uppercase, lowercase, and a number.</small>
+      <label htmlFor="confirm-pass">Confirm password</label><input id="confirm-pass" type={visible ? 'text' : 'password'} required minLength={8} autoComplete="new-password" value={form.confirmPassword} onChange={e => setForm(v => ({...v,confirmPassword:e.target.value}))}/>
+      <label className="tasky-auth-terms"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)}/> <span>I agree to the <button type="button" onClick={() => setShowTerms(true)}>privacy policy and terms</button>.</span></label>
+      <button className="tasky-auth-submit" type="submit" disabled={busy}>{busy ? 'Creating account…' : 'Create account'} <ArrowRight size={16}/></button>
+    </form><p className="tasky-auth-foot">Already registered? <Link to="/login">Sign in</Link></p>
+    <PrivacyTermsModal show={showTerms} onHide={() => setShowTerms(false)} />
+  </div><div className="tasky-auth-aside"><div className="tasky-auth-aside-content"><span className="tasky-auth-aside-top">TASK MANAGEMENT / 01</span><div className="tasky-auth-aside-rule"/><h2>Every task has a place.</h2><p>Create a clear record of work, assignments, and progress.</p><span className="tasky-auth-aside-bottom">Tasky · Workspace</span></div></div></main>;
+}

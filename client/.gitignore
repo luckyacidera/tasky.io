@@ -63,11 +63,12 @@ build/Release/
 # =====================================================
 # Frontend folders
 # =====================================================
-public/
 www/.cache/
-www/public/
-lib/
+www/lib/
 cjs/
 jspm_packages/
 
 
+
+# Keep the documented environment template in source control.
+!.env.example

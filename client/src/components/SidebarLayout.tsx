@@ -1,114 +1,63 @@
-import React, { useState, useEffect } from "react";
-import { Outlet, Navigate, Link, useNavigate, useLocation } from "react-router-dom";
-import TopNavbar from "./TopNavbar";
-import "../styles/SidebarLayout.css";
-import { useAuth } from "../context/AuthContext";
+import { useState } from 'react';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { CheckSquare, Grid, Users, Settings, Folder, LogOut, Menu, X, Plus } from 'react-feather';
+import BrandLogo from './BrandLogo';
+import TopNavbar from './TopNavbar';
+import { useAuth } from '../context/AuthContext';
+import '../styles/SidebarLayout.css';
 
-const navLinks = [
-  { to: '/dashboard', label: 'Dashboard', icon: 'bi-layers', roles: ['admin', 'user'] },
-  { to: '/tasks', label: 'Tasks', icon: 'bi-journal-bookmark-fill', roles: ['admin', 'user'] },
-  { to: '/account', label: 'Account', icon: 'bi-person-gear', roles: ['admin', 'user'] },
-  { to: '/users', label: 'Users', icon: 'bi-person-rolodex', roles: ['admin'] }
+const links = [
+  { to: '/dashboard', label: 'Overview', Icon: Grid, roles: ['admin', 'user'] },
+  { to: '/tasks', label: 'All tasks', Icon: CheckSquare, roles: ['admin', 'user'] },
+  { to: '/organizations', label: 'Organizations', Icon: Folder, roles: ['admin', 'user'] },
+  { to: '/users', label: 'Team', Icon: Users, roles: ['admin'] },
+  { to: '/tasks/manageCategory', label: 'Categories', Icon: Folder, roles: ['admin'] },
+  { to: '/account', label: 'Account settings', Icon: Settings, roles: ['admin', 'user'] },
 ];
 
-const SidebarLayout: React.FC = () => {
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 1200);
-  const [isSidebarOpen, setSidebarOpen] = useState(false);
-  const { role, isAuthenticated, logout, loading } = useAuth();
+export default function SidebarLayout() {
+  const [isOpen, setOpen] = useState(false);
+  const { user, role, isAuthenticated, logout, loading } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
+  const { pathname } = useLocation();
 
-  useEffect(() => {
-    const handleResize = () => {
-      const mobile = window.innerWidth <= 1200;
-      setIsMobile(mobile);
-      if (!mobile) setSidebarOpen(false);
-    };
+  if (loading) return <div className="app-auth-loading">Loading workspace…</div>;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
 
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  useEffect(() => {
-    const contentArea = document.querySelector('.main-content');
-    if (contentArea) {
-      contentArea.scrollTo({ top: 0, behavior: 'auto' });
-    }
-  }, [location.pathname]);
-
-  const toggleSidebar = () => setSidebarOpen(!isSidebarOpen);
-
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
-  };
-
-  console.debug('[Auth] SidebarLayout', {
-    path: location.pathname,
-    loading,
-    isAuthenticated,
-    role,
-  });
-
-  if (loading) {
-    return <div className="text-center mt-5">Loading...</div>;
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
+  const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Account';
+  const initials = `${user?.firstName?.[0] || ''}${user?.lastName?.[0] || ''}`.toUpperCase() || 'T';
+  const signOut = async () => { await logout(); navigate('/login', { replace: true }); };
 
   return (
-    <div className="layout-container">
-      {/* Sidebar */}
-      <div className={`sidebar align-items-center d-flex flex-column p-2 ${isMobile ? (isSidebarOpen ? "open" : "") : "collapsed"}`}>
-        <div className="sidebar-logo mb-4 d-flex px-2 pt-5">
-          <img src="/logov1.png" alt="Logo" width="40" />
-          <span className="fw-bold fs-4">TASKY.io</span>
+    <div className="tasky-shell">
+      <aside className={`tasky-sidebar${isOpen ? ' tasky-sidebar-open' : ''}`} aria-label="Primary navigation">
+        <div className="tasky-brand"><BrandLogo/><span>tasky</span>
+          <button className="tasky-sidebar-close" aria-label="Close navigation" onClick={() => setOpen(false)}><X size={19} /></button>
         </div>
-
-        <hr className="w-100 border-top border-dark mb-4" />
-
-        {navLinks.map(({ to, label, icon, roles }) => {
-          if (!role || (roles && !roles.includes(role))) return null;
-          return (
-            <Link
-              key={to}
-              to={to}
-              className="nav-link d-flex align-items-center gap-3 mb-3 ps-1"
-              onClick={() => isMobile && setSidebarOpen(false)}
-            >
-              <div className="icon-sidebar bsc-icon d-flex align-items-center justify-content-center bg-white rounded" style={{ width: "44px", height: "44px" }}>
-                <i className={`bi ${icon}`} style={{ fontSize: "1.2rem" }}></i>
-              </div>
-              <span className="text-sidebar bsc-span">{label}</span>
-            </Link>
-          );
-        })}
-
-        <button
-          onClick={handleLogout}
-          className="nav-link logout-link d-flex align-items-center gap-3 mb-3 ps-1 border-0 bg-transparent w-100"
-        >
-          <div className="icon-sidebar logout-icon d-flex align-items-center justify-content-center bg-white rounded" style={{ width: "44px", height: "44px" }}>
-            <i className="bi bi-box-arrow-right" style={{ fontSize: "1.2rem" }}></i>
+        <div className="tasky-sidebar-section">WORKSPACE</div>
+        <nav className="tasky-nav">
+          {links.filter(link => role && link.roles.includes(role)).map(({ to, label, Icon }) => (
+            <NavLink key={to} to={to} end={to === '/tasks' || to === '/dashboard'}
+              onClick={() => setOpen(false)}
+              className={({ isActive }) => `tasky-nav-link${isActive ? ' active' : ''}`}>
+              <Icon size={18} strokeWidth={1.7} />{label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="tasky-sidebar-bottom">
+          <Link className="tasky-new-task" to="/tasks/new" onClick={() => setOpen(false)}><Plus size={16} /> New task</Link>
+          <div className="tasky-account-row"><span className="tasky-avatar" aria-hidden="true">{initials}</span>
+            <span className="tasky-account-info"><strong>{fullName}</strong><small>{role === 'admin' ? 'Administrator' : 'Member'}</small></span>
+            <button className="tasky-signout" onClick={signOut} title="Sign out" aria-label="Sign out"><LogOut size={17}/></button>
           </div>
-          <span className="text-sidebar logout-span">Logout</span>
-        </button>
-      </div>
-
-      {/* Overlay for mobile */}
-      {isMobile && isSidebarOpen && <div className="overlay" onClick={() => setSidebarOpen(false)} />}
-
-      {/* Main content area display */}
-      <div className="content-area d-flex flex-column">
-        <TopNavbar onToggleSidebar={toggleSidebar} />
-        <div className="main-content flex-grow-1 overflow-auto px-3">
-          <Outlet />
         </div>
+      </aside>
+      {isOpen && <button className="tasky-mobile-overlay" aria-label="Close navigation" onClick={() => setOpen(false)} />}
+      <div className="tasky-content">
+        <TopNavbar onToggleSidebar={() => setOpen(v => !v)} pathname={pathname} />
+        <main id="main-content" className="tasky-main"><Outlet /></main>
       </div>
+      <button className="tasky-floating-menu" aria-label="Open navigation" onClick={() => setOpen(true)}><Menu size={19}/></button>
     </div>
   );
-};
-
-export default SidebarLayout;
+}

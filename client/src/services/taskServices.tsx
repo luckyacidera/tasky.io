@@ -3,6 +3,7 @@ import type {
   ApiResponse,
   PaginatedTaskResponse,
   Task,
+  Attachment,
   TaskCreateDto,
   TaskFilterParams,
   TaskUpdateDto,
@@ -14,6 +15,7 @@ export const TaskService = {
   async getAllTasks(params: TaskFilterParams): Promise<PaginatedTaskResponse> {
     const response = await api.get<ApiResponse<PaginatedTaskResponse>>("/TaskItem", {
       params: {
+        OrganizationId: params.organizationId,
         Search: params.search,
         Category: params.category,
         Priority: params.priority,
@@ -21,7 +23,7 @@ export const TaskService = {
         SortBy: params.sortBy,
         isAscending: params.isAscending,
         Page: params.page,
-        PageSize: params.pageSize === 0 ? 10000 : params.pageSize,
+        PageSize: params.pageSize === 0 ? 200 : params.pageSize,
         Type: params.type,
       },
     });
@@ -39,7 +41,8 @@ export const TaskService = {
 
   async createFullTask(
     task: TaskCreateDto,
-    checklistItems: { description: string }[]
+    checklistItems: { description: string }[],
+    files: File[] = []
   ): Promise<Task> {
     const response = await api.post<ApiResponse<Task>>("/TaskItem", task);
     const createdTask = transformTask(response.data.data);
@@ -51,7 +54,10 @@ export const TaskService = {
       });
     }
 
-    return createdTask;
+    for (const file of files) {
+      await this.uploadAttachment(createdTask.id, file);
+    }
+    return this.getTaskById(createdTask.id);
   },
 
   async updateTask(
@@ -62,12 +68,8 @@ export const TaskService = {
     const response = await api.put<ApiResponse<Task>>(`/TaskItem/${taskId}`, taskData);
     const updatedTask = transformTask(response.data.data);
 
-    const validItems = checklistItems.filter(i => i.description.trim() !== "");
-    if (validItems.length > 0) {
-      await api.put(`/Checklist/${updatedTask.id}`, {
-        items: validItems.map(i => ({ description: i.description.trim() })),
-      });
-    }
+    // The PUT /api/TaskItem/{id} already replaces checklist items atomically with the task.
+    void checklistItems;
 
     return updatedTask;
   },
@@ -76,14 +78,27 @@ export const TaskService = {
     await api.delete(`/TaskItem/${taskId}`);
   },
 
-  async uploadAttachment(taskId: number, file: File): Promise<void> {
+  async uploadAttachment(taskId: number, file: File): Promise<Attachment> {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("fileName", file.name);
 
-    await api.post(`/Attachment/${taskId}/upload`, formData, {
+    const response = await api.post<ApiResponse<Attachment>>(`/Attachment/${taskId}/upload`, formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
+    return response.data.data;
+  },
+
+  async downloadAttachment(attachmentId: number, name: string): Promise<void> {
+    const response = await api.get(`/Attachment/download/${attachmentId}`, { responseType: 'blob' });
+    const url = URL.createObjectURL(response.data as Blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
   async deleteAttachment(attachmentId: number): Promise<void> {

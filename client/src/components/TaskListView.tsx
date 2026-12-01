@@ -1,150 +1,58 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
-import type { Task } from "../interfaces/task";
-import { getStatusColor } from "../utils/userUtils";
-import { TaskService } from "../services/taskServices";
-import { useAuth } from "../context/AuthContext";
+import { confirmAction } from '../utils/feedback';
+import { Link } from 'react-router-dom';
+import { Edit2, Trash2, ArrowUpRight } from 'react-feather';
+import axios from 'axios';
+import type { Task } from '../interfaces/task';
+import { useAuth } from '../context/AuthContext';
+import { TaskService } from '../services/taskServices';
+import '../styles/TaskTable.css';
 
-interface TaskListViewProps {
+type Props = {
   tasks: Task[];
-  onDelete?: (deletedId: number) => void;
-  showToast: (message: string, type: "success" | "error") => void;
-}
+  onDelete?: (taskId: number) => void;
+  showToast: (message: string, type: 'success' | 'error') => void;
+};
+const dateLabel = (value?: string) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.valueOf()) ? '—' : new Intl.DateTimeFormat('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' }).format(date);
+};
 
-const TaskListView: React.FC<TaskListViewProps> = ({ tasks, onDelete, showToast }) => {
-  const navigate = useNavigate();
-  const { user } = useAuth();
-
-  const getFirstAssignedUser = (task: Task) => task.assignedUsers[0] || null;
-
-  const canEditOrDelete = (task: Task) => task.createdById === user?.id;
-
-  const handleEdit = (e: React.MouseEvent, task: Task) => {
-    e.stopPropagation();
-    if (!canEditOrDelete(task)) {
-      showToast("You can only edit your own tasks", "error");
-      return;
-    }
-    navigate(`/tasks/${task.id}/edit`);
-  };
-
-  const handleDelete = async (e: React.MouseEvent, task: Task) => {
-    e.stopPropagation();
-    if (!canEditOrDelete(task)) {
-      showToast("You can only delete your own tasks", "error");
-      return;
-    }
-
-    const confirmDelete = window.confirm("Are you sure you want to delete this task?");
-    if (!confirmDelete) return;
-
+export default function TaskListView({ tasks, onDelete, showToast }: Props) {
+  const { user, role } = useAuth();
+  const onRemove = async (task: Task) => {
+    if (!await confirmAction(`Delete “${task.title}”? This action cannot be undone.`)) return;
     try {
       await TaskService.deleteTask(task.id);
-      showToast("Task deleted successfully", "success");
+      showToast('Task deleted', 'success');
       onDelete?.(task.id);
-    } catch (err: any) {
-      console.error("Delete error:", err);
-      const status = err?.response?.status;
-      const message =
-        status === 403
-          ? "You are not authorized to delete this task."
-          : status === 404
-          ? "Task not found."
-          : "Error deleting task. Please try again.";
-      showToast(message, "error");
+    } catch (error: unknown) {
+      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      showToast(status === 403 ? 'You cannot delete this task' : 'Could not delete task', 'error');
     }
   };
 
   return (
-    <table className="table table-bordered align-middle table-fixed w-100">
-      <thead className="table-light">
-        <tr>
-          <th style={{ width: "30%" }}>Task Title</th>
-          <th className="d-none d-sm-table-cell" style={{ width: "25%" }}>Assigned To</th>
-          <th className="d-none d-md-table-cell" style={{ width: "15%" }}>Category</th>
-          <th className="d-none d-lg-table-cell" style={{ width: "10%" }}>Priority</th>
-          <th className="d-none d-xl-table-cell" style={{ width: "15%" }}>Status</th>
-          <th style={{ width: "5%" }}>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {tasks.map((task) => {
-          const assignedUser = getFirstAssignedUser(task);
-          const editable = canEditOrDelete(task);
-
-          return (
-            <tr
-              key={task.id}
-              onClick={() => navigate(`/tasks/${task.id}`)}
-              style={{ cursor: "pointer" }}
-            >
-              <td
-                style={{
-                  borderLeft: `5px solid ${getStatusColor(task.status?.name || "")}`,
-                  borderRadius: "8px 0 0 8px",
-                }}
-              >
-                <div>{task.title}</div>
-                <small className="text-muted">By {task.createdBy?.fullName}</small>
-              </td>
-              <td className="d-none d-sm-table-cell">
-                {assignedUser && (
-                  <div className="d-flex align-items-center gap-2">
-                    <img
-                      src={
-                        assignedUser.avatar ||
-                        `https://ui-avatars.com/api/?name=${encodeURIComponent(assignedUser.fullName)}`
-                      }
-                      alt="avatar"
-                      className="rounded-circle"
-                      width="40"
-                      height="40"
-                    />
-                    <div>
-                      <div>{assignedUser.fullName}</div>
-                      <div className="text-muted" style={{ fontSize: "0.8rem" }}>
-                        {assignedUser.email}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </td>
-              <td className="d-none d-md-table-cell">{task.category?.name || "Uncategorized"}</td>
-              <td className="d-none d-lg-table-cell">{task.priority?.name || "Normal"}</td>
-              <td className="d-none d-xl-table-cell">
-                <span
-                  className="status-pill"
-                  style={{
-                    backgroundColor: getStatusColor(task.status?.name || ""),
-                  }}
-                >
-                  {task.status?.name || "Unknown"}
-                </span>
-              </td>
-              <td>
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    className="btn btn-sm p-2 rounded-circle text-primary hover-edit"
-                    onClick={(e) => handleEdit(e, task)}
-                    title={editable ? "Edit Task" : "You can only edit your own tasks"}
-                  >
-                    <i className="bi bi-pencil"></i>
-                  </button>
-                  <button
-                    className="btn btn-sm p-2 rounded-circle text-danger hover-danger"
-                    onClick={(e) => handleDelete(e, task)}
-                    title={editable ? "Delete Task" : "You can only delete your own tasks"}
-                  >
-                    <i className="bi bi-trash" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <div className="tasky-table-scroll">
+      <table className="tasky-data-table">
+        <thead><tr><th>Task</th><th>Assignee</th><th>Priority</th><th>Status</th><th>Due date</th><th className="tasky-actions-head">Actions</th></tr></thead>
+        <tbody>{tasks.map(task => {
+          const canEdit = task.createdById === user?.id;
+          const canDelete = canEdit || role === 'admin';
+          const overdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status?.name !== 'Done';
+          return <tr key={task.id}>
+            <td><Link to={`/tasks/${task.id}`} className="tasky-row-title">{task.title} <ArrowUpRight size={13}/></Link><span className="tasky-row-subtitle">{task.category?.name || 'Uncategorized'}</span></td>
+            <td><span className="tasky-cell-person">{task.assignedUsers.length ? task.assignedUsers.map(u => u.fullName).join(', ') : 'Unassigned'}</span></td>
+            <td><span className="tasky-priority-label">{task.priority?.name || '—'}</span></td>
+            <td><span className={`tasky-status-label${task.status?.name === 'Done' ? ' is-done' : ''}`}><span className="tasky-status-dot"/>{task.status?.name || 'Unknown'}</span></td>
+            <td><span className={overdue ? 'tasky-overdue' : 'tasky-date'}>{dateLabel(task.dueDate)}</span></td>
+            <td className="tasky-row-actions">
+              {canEdit && <Link to={`/tasks/${task.id}/edit`} aria-label={`Edit ${task.title}`} title="Edit task"><Edit2 size={15}/></Link>}
+              {canDelete && <button type="button" aria-label={`Delete ${task.title}`} title="Delete task" onClick={() => void onRemove(task)}><Trash2 size={15}/></button>}
+            </td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
   );
-};
-
-export default TaskListView;
+}

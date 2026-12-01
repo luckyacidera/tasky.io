@@ -1,46 +1,39 @@
 using System.Text;
-using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using Serilog;
-using TaskManagerBackend.Application.DependencyInjection;
 using System.Linq;
 using TaskManagerBackend.Data;
-using TaskManagerBackend.Infrastructure.DependencyInjection;
 using TaskManagerBackend.Mappings;
 using TaskManagerBackend.Middlewares;
 using TaskManagerBackend.Models.Domain;
-using TaskManagerBackend.Repositories.Implementations;  
+using TaskManagerBackend.Repositories.Implementations;
 using TaskManagerBackend.Repositories.Interfaces;
 using TaskManagerBackend.Services;
 using TaskManagerBackend.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
+if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Key"]) ||
+    builder.Configuration["Jwt:Key"]!.Length < 32)
+    throw new InvalidOperationException("Configure a JWT signing key of at least 32 characters via user secrets or Jwt__Key.");
+builder.Logging.AddConsole();
 
-builder.Host.UseSerilog((context, loggerConfiguration) =>
-    loggerConfiguration.ReadFrom.Configuration(context.Configuration).WriteTo.Console());
 
+// Controllers
 builder.Services.AddControllers();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddProblemDetails();
 
-builder.Services.AddApiVersioning(options =>
-{
-    options.DefaultApiVersion = new ApiVersion(1, 0);
-    options.AssumeDefaultVersionWhenUnspecified = true;
-    options.ReportApiVersions = true;
-});
-
+// Swagger + JWT Authorization
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "Task Manager API", Version = "v1" });
+
+    // Add JWT Bearer
     options.AddSecurityDefinition(JwtBearerDefaults.AuthenticationScheme, new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -67,19 +60,23 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+
+// DbContext
 builder.Services.AddDbContext<TaskDbContext>(options =>
 {
     options.UseNpgsql(builder.Configuration.GetConnectionString("TaskManagerConnection"));
-    options.EnableSensitiveDataLogging();
+    if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Database:LogSensitiveData"))
+        options.EnableSensitiveDataLogging();
 });
 
-builder.Services.AddHealthChecks().AddDbContextCheck<TaskDbContext>();
 
+// Identity
 builder.Services.AddIdentity<User, IdentityRole>()
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<TaskDbContext>()
     .AddDefaultTokenProviders();
 
+// Identity Options
 builder.Services.Configure<IdentityOptions>(options =>
 {
     options.Password.RequireDigit = true;
@@ -95,12 +92,10 @@ builder.Services.Configure<IdentityOptions>(options =>
     options.User.RequireUniqueEmail = true;
 });
 
-builder.Services.AddAuthentication(options =>
-{
+builder.Services.AddAuthentication(options => {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
     options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
-})
+    options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;})
 .AddJwtBearer(options =>
 {
     options.TokenValidationParameters = new TokenValidationParameters
@@ -138,13 +133,20 @@ builder.Services.AddAuthentication(options =>
                 !string.IsNullOrWhiteSpace(cookieToken) ? "cookie" : !string.IsNullOrWhiteSpace(bearerToken) ? "bearer" : "none");
             return Task.CompletedTask;
         },
-        OnTokenValidated = context =>
+        OnTokenValidated = async context =>
         {
+            var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<User>>();
+            var currentId = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var currentUser = string.IsNullOrWhiteSpace(currentId) ? null : await userManager.FindByIdAsync(currentId);
+            if (currentUser is null || !currentUser.IsActive)
+            {
+                context.Fail("Account is not active");
+                return;
+            }
             var logger = context.HttpContext.RequestServices
                 .GetRequiredService<ILoggerFactory>()
                 .CreateLogger("AuthDebug");
             logger.LogInformation("JWT token validated for {Path}. User: {User}", context.Request.Path, context.Principal?.Identity?.Name ?? "unknown");
-            return Task.CompletedTask;
         },
         OnAuthenticationFailed = context =>
         {
@@ -161,17 +163,13 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("https://localhost:5173", "http://localhost:5173", "http://localhost:3000")
-        policy.WithOrigins("https://localhost:5173", "http://localhost:5173") 
+        policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? new[] { "https://localhost:5173", "http://localhost:5173" })
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
     });
 });
 
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure();
-builder.Services.AddAutoMapper(typeof(AutoMappingProfile));
 
 
 builder.Services.AddScoped<ITaskService, TaskService>();
@@ -193,15 +191,13 @@ builder.Services.AddScoped<ITaskAssignmentService, TaskAssignmentService>();
 builder.Services.AddScoped<ITaskAssignmentRepository, TaskAssignmentRepository>();
 
 builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IUserRepository, UserRepository>(); 
+builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddAutoMapper(_ => { }, typeof(AutoMappingProfile));
 
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, RoleAuthorizationMiddlewareResultHandler>();
 
 var app = builder.Build();
-
-app.UseSerilogRequestLogging();
 var attachmentsPath = Path.Combine(Directory.GetCurrentDirectory(), "UploadedAttachments");
 var startupLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
 
@@ -215,7 +211,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseMiddleware<InputSanitizationMiddleware>();
+// Validate request DTOs at the API boundary; never rewrite submitted credentials or JSON strings.
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 if (!app.Environment.IsDevelopment())
 {
@@ -225,13 +221,9 @@ app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(attachmentsPath),
-    RequestPath = "/Attachments"
-});
+// Attachments are accessed through authenticated /api/Attachment/download/{id} only.
 
-app.MapHealthChecks("/health");
 app.MapControllers();
+
 
 app.Run();

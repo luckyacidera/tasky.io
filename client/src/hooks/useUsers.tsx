@@ -5,9 +5,11 @@ import type { PaginatedUserResponse } from "../interfaces/user";
 const useUsers = (isActive: string, page: number, pageSize: number, search: string) => {
   const [data, setData] = useState<PaginatedUserResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const statusFilter =
         isActive === "Active" ? true : isActive === "Inactive" ? false : null;
@@ -15,7 +17,7 @@ const useUsers = (isActive: string, page: number, pageSize: number, search: stri
       const response = await getUsers(statusFilter, page, pageSize, search);
       setData(response);
     } catch (error) {
-      console.error("Failed to fetch users:", error);
+      setError("Unable to load team members. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -25,7 +27,7 @@ const useUsers = (isActive: string, page: number, pageSize: number, search: stri
     fetchData();
   }, [fetchData]);
 
-  return { data, loading, refetch: fetchData };
+  return { data, loading, error, refetch: fetchData };
 };
 
 

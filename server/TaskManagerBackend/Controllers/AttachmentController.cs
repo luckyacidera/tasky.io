@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using TaskManagerBackend.DTOs.Attachment;
@@ -22,14 +22,14 @@ public class AttachmentController : ControllerBase
     [HttpGet("{taskId}")]
     public async Task<IActionResult> GetAllByTaskId(int taskId)
     {
-        var attachments = await _attachmentService.GetAttachmentsByTaskIdAsync(taskId);
+        var attachments = await _attachmentService.GetAttachmentsByTaskIdAsync(taskId, this.GetUserId(), User.IsInRole("Admin"));
         return Ok(ApiResponse.SuccessResponse(attachments));
     }
 
     [HttpGet("download/{attachmentId}")]
     public async Task<IActionResult> Download([FromRoute] int attachmentId)
     {
-        var result = await _attachmentService.DownloadAttachmentAsync(attachmentId, _webHostEnvironment.ContentRootPath);
+        var result = await _attachmentService.DownloadAttachmentAsync(attachmentId, _webHostEnvironment.ContentRootPath, this.GetUserId(), User.IsInRole("Admin"));
 
         return File(result.FileBytes, result.ContentType, result.FileName);
     }
@@ -39,7 +39,7 @@ public class AttachmentController : ControllerBase
     public async Task<IActionResult> Upload(int taskId, [FromForm] UploadAttachmentRequestDto request)
     {
         var userId = this.GetUserId();
-        var uploadedFile = await _attachmentService.UploadAsync(request, userId, taskId);
+        var uploadedFile = await _attachmentService.UploadAsync(request, userId, taskId, User.IsInRole("Admin"));
         return Ok(ApiResponse.SuccessResponse(uploadedFile, "File uploaded successfully"));
     }
 

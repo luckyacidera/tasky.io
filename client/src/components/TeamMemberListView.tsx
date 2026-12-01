@@ -13,7 +13,6 @@ interface TeamMemberListViewProps {
 const TeamMemberListView: React.FC<TeamMemberListViewProps> = ({
   users,
   toggleStatus,
-  onEdit,
   onDelete,
 }) => {
   return (

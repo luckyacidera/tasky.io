@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using System.Text.Json;
 using TaskManagerBackend.Exceptions;
 
 namespace TaskManagerBackend.Middlewares
@@ -22,23 +22,18 @@ namespace TaskManagerBackend.Middlewares
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Unhandled exception while processing request {Path}", context.Request.Path);
+                _logger.LogError(ex, "Request failed at {Path}", context.Request.Path);
+                context.Response.ContentType = "application/json";
 
-                var statusCode = ex is AppException appEx
+                var statusCode = ex is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ? 409 : ex is AppException appEx
                     ? appEx.StatusCode
                     : StatusCodes.Status500InternalServerError;
 
-                var problemDetails = new ProblemDetails
-                {
-                    Status = statusCode,
-                    Title = statusCode == 500 ? "An unexpected error occurred" : "Request failed",
-                    Detail = ex.Message,
-                    Instance = context.Request.Path
-                };
-
+                var message = ex is Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException ? "This item changed. Refresh and try again." : ex is AppException ? ex.Message : "An unexpected server error occurred.";
                 context.Response.StatusCode = statusCode;
-                await context.Response.WriteAsJsonAsync(problemDetails);
+                await context.Response.WriteAsJsonAsync(TaskManagerBackend.Helpers.ApiResponse.ErrorResponse(message));
             }
         }
     }
+
 }

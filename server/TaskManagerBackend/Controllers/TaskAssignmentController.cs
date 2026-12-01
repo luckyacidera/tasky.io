@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskManagerBackend.DTOs.TaskAssignment;
 using TaskManagerBackend.Helpers;
@@ -11,16 +11,19 @@ namespace TaskManagerBackend.Controllers
     [Authorize]
     public class TaskAssignmentController : ControllerBase
     {
+        private readonly ITaskService _taskService;
         private readonly ITaskAssignmentService _taskAssignmentService;
 
-        public TaskAssignmentController(ITaskAssignmentService taskAssignmentService)
+        public TaskAssignmentController(ITaskService taskService, ITaskAssignmentService taskAssignmentService)
         {
+            _taskService = taskService;
             _taskAssignmentService = taskAssignmentService;
         }
 
         [HttpGet("{taskId}", Name = "GetTaskAssignmentByTaskId")]
         public async Task<IActionResult> GetTaskAssignmentById([FromRoute] int taskId)
         {
+            await _taskService.GetTaskByIdAsync(taskId, this.GetUserId(), User.IsInRole("Admin"));
             var taskAssignment = await _taskAssignmentService.GetTaskAssignmentByIdAsync(taskId);
             return Ok(ApiResponse.SuccessResponse(taskAssignment));
         }

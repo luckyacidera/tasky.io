@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskManagerBackend.DTOs.Category;
 using TaskManagerBackend.Helpers;
@@ -68,6 +68,7 @@ public class CategoryController : ControllerBase
         return Ok(ApiResponse.SuccessResponse(searchFilters, "Search filters fetched successfully"));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost("{id}/reassign-and-delete")]
     public async Task<IActionResult> ReassignAndDeleteCategory(int id, [FromBody] ReassignCategoryRequestDto dto)
     {

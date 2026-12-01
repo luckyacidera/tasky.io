@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskManagerBackend.DTOs.CheckList;
 using TaskManagerBackend.Helpers;
@@ -9,17 +9,20 @@ using TaskManagerBackend.Services.Interfaces;
 [Authorize]
 public class CheckListController : ControllerBase
 {
-    private readonly ICheckListService _checkListService;
+    private readonly ITaskService _taskService;
+        private readonly ICheckListService _checkListService;
 
-    public CheckListController(ICheckListService checkListService)
+    public CheckListController(ITaskService taskService, ICheckListService checkListService)
     {
+        _taskService = taskService;
         _checkListService = checkListService;
     }
 
     [HttpGet("{taskId}")]
     public async Task<IActionResult> GetCheckListByTask([FromRoute] int taskId)
     {
-        var checklist = await _checkListService.GetCheckListByTaskAsync(taskId);
+        await _taskService.GetTaskByIdAsync(taskId, this.GetUserId(), User.IsInRole("Admin"));
+            var checklist = await _checkListService.GetCheckListByTaskAsync(taskId);
         return Ok(ApiResponse.SuccessResponse(checklist));
     }
 
@@ -41,6 +44,9 @@ public class CheckListController : ControllerBase
             return BadRequest(ApiResponse.ErrorResponse("Invalid input", ModelState.ToErrorList()));
 
         var userId = this.GetUserId();
+        var task = await _taskService.GetTaskByIdAsync(taskId, userId, User.IsInRole("Admin"));
+        if (dto.Items.Any(item => !task.ChecklistItems.Any(existing => existing.Id == item.Id)))
+            return BadRequest(ApiResponse.ErrorResponse("Checklist item does not belong to the specified task"));
         var updated = await _checkListService.UpdateCheckListAsync(userId, dto);
         return Ok(ApiResponse.SuccessResponse(updated, "Checklist item(s) updated successfully"));
     }
@@ -51,7 +57,7 @@ public class CheckListController : ControllerBase
     public async Task<IActionResult> DeleteCheckList([FromRoute] int checkListId)
     {
         var userId = this.GetUserId();
-        await _checkListService.DeleteCheckListAsync(userId, checkListId);
+        await _checkListService.DeleteCheckListAsync(userId, checkListId, User.IsInRole("Admin"));
         return Ok(ApiResponse.SuccessResponse(null, "Checklist item deleted successfully"));
     }
 
@@ -59,8 +65,16 @@ public class CheckListController : ControllerBase
     public async Task<IActionResult> ToggleCompletion([FromRoute] int checkListId)
     {
         var userId = this.GetUserId();
-        await _checkListService.ToggleIsCompletedAsync(userId, checkListId);
+        await _checkListService.ToggleIsCompletedAsync(userId, checkListId, User.IsInRole("Admin"));
         return Ok(ApiResponse.SuccessResponse(null, "Checklist item toggled successfully"));
+    }
+
+    public record CompletionRequest(bool IsCompleted, int Version);
+    [HttpPatch("{checkListId}/completion")]
+    public async Task<IActionResult> SetCompletion(int checkListId, CompletionRequest request)
+    {
+        await _checkListService.ToggleIsCompletedAsync(this.GetUserId(), checkListId, User.IsInRole("Admin"), request.IsCompleted, request.Version);
+        return Ok(ApiResponse.SuccessResponse(null, request.IsCompleted ? "Checklist item completed." : "Checklist item reopened."));
     }
 
 }

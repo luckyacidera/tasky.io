@@ -23,11 +23,11 @@ export interface LoginResponse {
   data?: LoginSession;
 }
 export interface AuthContextProps {
-  user: any;
+  user: AuthUser | null;
   role: string | null;
   isAuthenticated: boolean;
   loading: boolean;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshUser: (reason?: string) => Promise<boolean>;
 }
 

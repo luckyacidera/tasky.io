@@ -1,83 +1,48 @@
-@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap");
-
-
-html, body, #root {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  font-family: 'Poppins', sans-serif;
-  background-color: #f5f4f9;
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap');
+:root {
+  --bg:oklch(.995 0 0);--surface:oklch(1 0 0);--surface-muted:oklch(.975 .002 260);
+  --border:oklch(.92 .003 260);--border-strong:oklch(.86 .004 260);
+  --text:oklch(.21 .01 260);--text-muted:oklch(.48 .01 260);--text-subtle:oklch(.62 .008 260);
+  --accent:oklch(.46 .14 255);--accent-hover:oklch(.40 .14 255);--accent-fg:oklch(.99 0 0);
+  --accent-subtle:oklch(.96 .02 255);--success:oklch(.52 .12 155);--warning:oklch(.62 .13 75);
+  --danger:oklch(.54 .18 25);--ring:var(--accent);
+  --bs-primary:var(--accent);--bs-primary-rgb:45,80,148;--bs-body-font-family:'Geist',Inter,system-ui,sans-serif;
+  color-scheme:light;
 }
-
-
-.toast {
-  transition: opacity 0.3s ease;
+:root.dark {
+  --bg:oklch(.16 .005 260);--surface:oklch(.19 .006 260);--surface-muted:oklch(.22 .006 260);
+  --border:oklch(.28 .008 260);--border-strong:oklch(.36 .01 260);
+  --text:oklch(.96 .003 260);--text-muted:oklch(.72 .008 260);--text-subtle:oklch(.58 .008 260);
+  --accent:oklch(.72 .12 255);--accent-hover:oklch(.78 .12 255);--accent-fg:oklch(.16 .01 260);
+  --accent-subtle:oklch(.26 .04 255);color-scheme:dark;
 }
-
-.toast.hide {
-  display: block;
-  opacity: 0;
-}
-
-.toast.show {
-  display: block;
-  opacity: 1;
-}
-
-.status-pill {
-  color: #fff;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  display: inline-block;
-}
-
-
-.table {
-  border-collapse: separate;
-  border-spacing: 0 12px;
-}
-
-.table thead {
-  background-color: transparent;
-  border: none;
-}
-
-.table thead th {
-  background-color: #f0f2f5;
-  color: #333;
-  font-weight: 600;
-  border: none;
-  padding: 14px;
-  border-radius: 8px 8px 0 0;
-}
-
-.table tbody tr {
-  background-color: #ffffff;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.04);
-  border-radius: 12px;
-  overflow: hidden;
-  transition: transform 0.2s ease;
-}
-
-.table tbody tr:hover {
-  transform: scale(1.01);
-}
-
-.table td {
-  border: none;
-  vertical-align: middle;
-  padding: 16px;
-  font-size: 14px;
-  color: #444;
-}
-
-.table td:first-child {
-  border-left: 5px solid #5b6dfa;
-  border-radius: 8px 0 0 8px;
-}
-
-.table td:last-child {
-  border-radius: 0 8px 8px 0;
-}
+*,*::before,*::after{box-sizing:border-box}
+html,body,#root{min-height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:400 13px/1.55 'Geist',Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit}
+button,a{touch-action:manipulation}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+a{color:var(--accent)}
+.tasky-mono,code,kbd,.tasky-pagination{font-family:'Geist Mono',ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+/* Reconcile legacy Bootstrap form screens with the restrained design system. */
+.card{box-shadow:none!important;border:1px solid var(--border)!important;border-radius:8px!important;background:var(--surface)}
+.shadow,.shadow-sm,.shadow-lg,.shadow-xl{box-shadow:none!important}
+.rounded-3,.rounded-4,.rounded-5{border-radius:8px!important}
+.btn{border-radius:6px;font-weight:500;font-size:12px;min-height:35px}
+.btn-primary{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--accent-fg)!important}
+.btn-primary:hover{background:var(--accent-hover)!important;border-color:var(--accent-hover)!important}
+.btn-outline-primary{color:var(--accent)!important;border-color:var(--border-strong)!important}
+.btn-outline-primary:hover{color:var(--accent-fg)!important;background:var(--accent)!important;border-color:var(--accent)!important}
+.text-primary{color:var(--accent)!important}.bg-primary{background:var(--accent)!important}
+.form-control,.form-select{border-radius:6px!important;border:1px solid var(--border-strong)!important;background:var(--surface);color:var(--text);font-size:13px}
+.form-control:focus,.form-select:focus{border-color:var(--accent)!important;box-shadow:0 0 0 2px var(--accent-subtle)!important}
+.table{--bs-table-bg:transparent;--bs-table-color:var(--text);--bs-table-border-color:var(--border);border-collapse:collapse;border-spacing:0}
+.table tbody tr{box-shadow:none!important;transform:none!important;transition:background .12s ease!important;border-radius:0!important}
+.table tbody tr:hover{background:var(--surface-muted)}
+.table td:first-child{border-left:0!important}.table td,.table th{padding:12px 14px;border-bottom:1px solid var(--border)!important;box-shadow:none!important;border-radius:0!important}
+.table th{color:var(--text-muted);background:var(--surface-muted);font-size:11px}
+.badge{border-radius:4px!important;font-weight:500!important}
+.modal-content{border-radius:8px!important;border:1px solid var(--border)!important;box-shadow:0 4px 16px oklch(0 0 0 /.08)!important}
+.alert{border-radius:6px!important;box-shadow:none!important}
+.toast{transition:opacity .16s ease}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

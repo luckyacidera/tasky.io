@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TaskManagerBackend.DTOs.Comment;
 using TaskManagerBackend.Helpers;
@@ -11,16 +11,19 @@ namespace TaskManagerBackend.Controllers
     [Authorize]
     public class CommentController : ControllerBase
     {
+        private readonly ITaskService _taskService;
         private readonly ICommentService _commentService;
 
-        public CommentController(ICommentService commentService)
+        public CommentController(ITaskService taskService, ICommentService commentService)
         {
+            _taskService = taskService;
             _commentService = commentService;
         }
 
         [HttpGet("{taskId}", Name = "GetCommentsByTask")]
         public async Task<IActionResult> GetCommentsByTaskAsync([FromRoute] int taskId)
         {
+            await _taskService.GetTaskByIdAsync(taskId, this.GetUserId(), User.IsInRole("Admin"));
             var comments = await _commentService.GetCommentsByTaskAsync(taskId);
             return Ok(ApiResponse.SuccessResponse(comments));
         }
@@ -32,7 +35,7 @@ namespace TaskManagerBackend.Controllers
                 return BadRequest(ApiResponse.ErrorResponse("Invalid data", ModelState.ToErrorList()));
 
             var userId = this.GetUserId();
-            var createdComment = await _commentService.CreateCommentAsync(taskId, dto, userId);
+            var createdComment = await _commentService.CreateCommentAsync(taskId, dto, userId, User.IsInRole("Admin"));
 
             return CreatedAtAction("GetCommentsByTask",
                 new { taskId = createdComment.TaskId },

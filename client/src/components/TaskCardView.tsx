@@ -1,140 +1,44 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
-import type { Task } from "../interfaces/task";
-import { getStatusColor } from "../utils/userUtils";
-interface TaskCardViewProps {
-  tasks: Task[];
-}
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, Paperclip, Users } from 'react-feather';
+import type { Task } from '../interfaces/task';
+import '../styles/TaskCards.css';
 
-const TaskCardView: React.FC<TaskCardViewProps> = ({ tasks }) => {
-  const navigate = useNavigate();
-
-  return (
-    <div className="row">
-      {tasks.map((task) => {
-        const completedCount = task.checklistItems.filter(item => item.isCompleted).length;
-        const totalCount = task.checklistItems.length;
-        const progressPercentage = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
-
-        return (
-          <div key={task.id} className="col-md-6 col-lg-4 mb-4">
-            <div
-              className="card h-100 shadow-sm p-3"
-              style={{
-                backgroundColor: "#fff",
-                borderLeft: `6px solid ${getStatusColor(task.status?.name || "")}`,
-                cursor: "pointer",
-                transition: "transform 0.2s ease",
-              }}
-              onClick={() => navigate(`/tasks/${task.id}`)}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = "translateY(-4px)")}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = "translateY(0)")}
-            >
-              <div className="d-flex align-items-center mb-3 flex-wrap gap-2">
-                <span className="badge text-light" style={{ backgroundColor: "#078b83", fontSize: "0.65rem", padding: "0.25rem 0.4rem" }}>
-                  {task.category?.name || 'Uncategorized'}
-                </span>
-                <span className={`badge ${
-                  task.priority?.name === "High" ? "bg-danger"
-                  : task.priority?.name === "Medium" ? "bg-warning text-dark"
-                  : "bg-success"
-                }`} style={{ fontSize: "0.65rem", padding: "0.25rem 0.4rem" }}>
-                  {task.priority?.name || 'Normal'}
-                </span>
-                <span className="badge text-white" style={{
-                  backgroundColor: getStatusColor(task.status?.name || ''),
-                  fontSize: "0.65rem", padding: "0.25rem 0.4rem"
-                }}>
-                  {task.status?.name || 'Unknown'}
-                </span>
-              </div>
-
-              <div className="mb-3">
-                <h5 className="fw-semibold mb-2" style={{ fontSize: "0.95rem" }}>{task.title}</h5>
-                <div className="small text-muted" style={{ fontSize: "0.7rem" }}>
-                  <div className="d-flex align-items-center">
-                    <span className="me-1">Created by:</span>
-                    <img
-                      src={task.createdBy?.avatar || `https://ui-avatars.com/api/?name=${task.createdBy?.fullName}`}
-                      alt={task.createdBy?.fullName}
-                      className="rounded-circle me-1 border"
-                      width="20"
-                      height="20"
-                      style={{ objectFit: "cover" }}
-                    />
-                    <span className="fw-medium">{task.createdBy?.fullName}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mb-3">
-                <p className="text-muted small mb-0" style={{
-                  fontSize: "0.75rem",
-                  minHeight: "2.5em",
-                  lineHeight: "1.3",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  display: "-webkit-box",
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: "vertical",
-                }}>
-                  {task.description || "No description provided..."}
-                </p>
-              </div>
-
-              <div className="mb-3">
-                <div className="d-flex justify-content-between small" style={{ fontSize: "0.7rem" }}>
-                  <span>Progress:</span>
-                  <span>{completedCount}/{totalCount}</span>
-                </div>
-                <div className="progress mt-1" style={{ height: "4px", backgroundColor: "#e9ecef" }}>
-                  <div className="progress-bar" style={{
-                    width: `${progressPercentage}%`,
-                    backgroundColor: getStatusColor(task.status?.name || '')
-                  }}></div>
-                </div>
-              </div>
-
-              <div className="mb-3">
-                <div className="d-flex justify-content-between text-muted small" style={{ fontSize: "0.7rem" }}>
-                  <div><strong>Created:</strong> {new Date(task.dateCreated).toLocaleDateString()}</div>
-                  <div><strong>Due:</strong> {new Date(task.dueDate).toLocaleDateString()}</div>
-                </div>
-              </div>
-
-              <div className="d-flex justify-content-between align-items-center mt-auto pt-2">
-                <div className="d-flex flex-wrap gap-2">
-                  {task.assignedUsers.slice(0, 2).map((user, i) => (
-                    <div key={i} className="d-flex align-items-center">
-                      <img
-                        src={user.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.fullName)}`}
-                        alt={user.fullName}
-                        className="rounded-circle me-1 border"
-                        width="24"
-                        height="24"
-                        style={{ objectFit: "cover" }}
-                      />
-                      <span className="small">{user.fullName}</span>
-                    </div>
-                  ))}
-                  {task.assignedUsers.length > 2 && (
-                    <span className="small">+{task.assignedUsers.length - 2}</span>
-                  )}
-                </div>
-
-                {task.attachments?.length > 0 && (
-                  <div className="d-flex align-items-center gap-1" style={{ fontSize: "0.7rem" }}>
-                    <i className="bi bi-paperclip"></i>
-                    <span>{task.attachments.length}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+type Props = { tasks: Task[] };
+const dateLabel = (value?: string) => {
+  if (!value) return 'Not set';
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.valueOf()) ? 'Not set' : new Intl.DateTimeFormat('en-SG', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Singapore' }).format(parsed);
 };
-
-export default TaskCardView;
+const statusTone = (name: string) => /complet|done/i.test(name) ? 'complete' : /progress/i.test(name) ? 'progress' : /pending|to do|not started/i.test(name) ? 'pending' : 'neutral';
+const priorityTone = (name: string) => /high|urgent/i.test(name) ? 'high' : /medium|normal/i.test(name) ? 'medium' : /low/i.test(name) ? 'low' : 'neutral';
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
+export default function TaskCardView({ tasks }: Props) {
+  return <div className="tasky-card-grid">{tasks.map(task => {
+    const total = task.checklistItems.length;
+    const completed = task.checklistItems.filter(item => item.isCompleted).length;
+    const progress = total ? Math.round(completed / total * 100) : 0;
+    const status = task.status?.name || 'Unknown';
+    const priority = task.priority?.name;
+    const assignees = task.assignedUsers;
+    return <Link to={`/tasks/${task.id}`} className={`tasky-task-card tasky-card-${statusTone(status)}`} key={task.id}>
+      <div className="tasky-card-badges">
+        <span className={`tasky-card-badge tasky-status-${statusTone(status)}`}>{status}</span>
+        <span className={`tasky-card-badge tasky-priority-${priorityTone(priority || '')}`}>{priority ? `${priority} priority` : 'No priority'}</span>
+        <ArrowUpRight className="tasky-card-open" size={16} aria-hidden="true"/>
+      </div>
+      <div className="tasky-card-work">
+        <h3>{task.title}</h3><p>{task.description || 'No description provided.'}</p>
+        <div className="tasky-task-card-progress"><div>Task done: <strong>{completed} / {total}</strong></div><div role="progressbar" aria-label={`Checklist for ${task.title}`} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${progress}%` }}/></div></div>
+      </div>
+      <div className="tasky-card-dates"><div><span>Start date</span><time dateTime={task.dateCreated}>{dateLabel(task.dateCreated)}</time></div><div><span>Due date</span><time dateTime={task.dueDate || undefined}>{dateLabel(task.dueDate)}</time></div></div>
+      <div className="tasky-task-card-foot">
+        <div className="tasky-card-people" aria-label={assignees.length ? `Assigned to ${assignees.map(user => user.fullName).join(', ')}` : 'Unassigned'}>
+          {assignees.slice(0, 3).map((user, index) => <span className={`tasky-card-avatar tasky-avatar-${index}`} key={user.userId} title={user.fullName}>{initials(user.fullName || user.email)}</span>)}
+          {assignees.length > 3 && <span className="tasky-card-avatar tasky-avatar-more">+{assignees.length - 3}</span>}
+          {!assignees.length && <span className="tasky-card-unassigned"><Users size={14}/> Unassigned</span>}
+        </div>
+        {task.attachments.length > 0 ? <span className="tasky-card-files" title={`${task.attachments.length} attachments`}><Paperclip size={14}/>{task.attachments.length}</span> : <span className="tasky-card-category">{task.organizationName || task.category?.name || 'Uncategorized'}</span>}
+      </div>
+    </Link>;
+  })}</div>;
+}

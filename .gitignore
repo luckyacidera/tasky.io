@@ -1,0 +1,27 @@
+# Dependencies and generated builds
+node_modules/
+dist/
+**/bin/
+**/obj/
+**/.vite/
+*.tsbuildinfo
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.local
+**/appsettings.Local.json
+**/appsettings.*.local.json
+
+# Runtime uploads, logs, and browser verification artifacts
+**/UploadedAttachments/
+**/.playwright-cli/
+**/output/playwright/
+*.log
+
+# Editor and operating system files
+.vs/
+.idea/
+.DS_Store
+Thumbs.db

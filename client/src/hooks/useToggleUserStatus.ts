@@ -1,3 +1,4 @@
+import { confirmAction } from '../utils/feedback';
 import { useCallback } from "react";
 import { toggleUserStatus } from "../services/userService";
 import useToast from "./useToast";
@@ -7,7 +8,7 @@ const useToggleUserStatus = () => {
 
   const handleToggleStatus = useCallback(
     async (userId: string, isCurrentlyActive: boolean, onSuccess?: () => void) => {
-      const confirmed = !isCurrentlyActive || window.confirm("Are you sure you want to deactivate this account?");
+      const confirmed = !isCurrentlyActive || await confirmAction("Are you sure you want to deactivate this account?");
       if (!confirmed) return;
 
       try {

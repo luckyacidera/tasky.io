@@ -9,6 +9,8 @@ import UserDashboard from '../pages/UserDashboard';
 import TaskTable from '../pages/TaskTable';
 import AccountSettings from '../pages/AccountSettings';
 import AdminDashboard from '../pages/AdminDashboard';
+import OrganizationDetailsPage from '../pages/OrganizationDetailsPage';
+import OrganizationsPage from '../pages/OrganizationsPage';
 import TeamDashboard from '../pages/TeamDashboard';
 import { useAuth } from '../context/AuthContext';
 import AddTaskPage from '../pages/AddTaskPage';
@@ -30,8 +32,10 @@ const AppRoutes = () => {
       {/* Protected routes */}
       <Route element={<SidebarLayout />}>
         {/* Common authenticated routes */}
-        <Route path="/dashboard" element={<UserDashboard />} />
+        <Route path="/dashboard" element={role === 'admin' ? <AdminDashboard /> : <UserDashboard />} />
         <Route path="/tasks" element={<TaskTable />} />
+        <Route path="/organizations" element={<OrganizationsPage />} />
+        <Route path="/organizations/:organizationId" element={<OrganizationDetailsPage />} />
         <Route path="/account" element={<AccountSettings />} />
         <Route path="/tasks/new" element={<AddTaskPage />} />
         <Route path="/tasks/:id" element={<TaskDetailsPage />} />

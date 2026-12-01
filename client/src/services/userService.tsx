@@ -5,9 +5,9 @@ export async function getUsers(
   isActive: boolean | null,
   page: number,
   pageSize: number,
-  search: string
+  search: string = ""
 ) {
-  const response = await api.get("/api/User/AllUsers", {
+  const response = await api.get("/api/User/AssignableUsers", {
     params: {
       isActive,
       page,

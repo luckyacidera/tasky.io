@@ -26,6 +26,10 @@ export interface AssignedUser {
 
 
 export interface ChecklistItem {
+  completedById?: string | null;
+  completedByName?: string | null;
+  completedAt?: string | null;
+  version: number;
   id: number;
   description: string;
   isCompleted: boolean;
@@ -43,6 +47,7 @@ export interface Attachment {
 }
 
 export interface Comment {
+  attachments: Attachment[];
   id: number;
   isEdited: boolean;
   userAvatar: string;
@@ -54,6 +59,9 @@ export interface Comment {
 }
 
 export interface Task {
+  organizationId?: number | null;
+  organizationName?: string | null;
+  organizationOwnerId?: string | null;
   id: number;
   title: string;
   description: string;
@@ -102,6 +110,7 @@ export interface PaginatedTaskResponse {
 }
 
 export interface TaskFilterParams {
+  organizationId?: number;
   search?: string;
   category?: string;
   priority?: string;
@@ -114,6 +123,7 @@ export interface TaskFilterParams {
 }
 
 export interface TaskCreateDto {
+  organizationId?: number | null;
   title: string;
   description: string;
   categoryId: number;
@@ -124,6 +134,7 @@ export interface TaskCreateDto {
 }
 
 export interface TaskUpdateDto {
+  organizationId?: number | null;
   id: number;
   title: string;
   description: string;
@@ -163,6 +174,9 @@ export const transformTask = (task: any): Task => {
   return {
     id: task.id,
     title: task.title,
+    organizationId: task.organizationId,
+    organizationName: task.organizationName,
+    organizationOwnerId: task.organizationOwnerId,
     description: task.description,
     createdById: task.createdById,
     categoryId: task.categoryId,
@@ -182,6 +196,7 @@ export const transformTask = (task: any): Task => {
     checklistItems: task.checklistItems ?? [],
     comments: (task.comments ?? []).map((c: any) => ({
       ...c,
+      attachments: c.attachments ?? [],
       userAvatar: c.userAvatar || getAvatarUrl(c.userName),
     })),
     attachments: (task.attachments ?? []).map((att: any) => ({
