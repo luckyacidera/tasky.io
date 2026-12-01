@@ -2,9 +2,15 @@
 
 A task management app for organizing work, collaborating with teams, and tracking progress.
 
-## Screenshot
+## Screenshots
+
+**Dashboard**
 
 ![Tasky dashboard](docs/screenshots/dashboard.png)
+
+**Tasks and organization tabs**
+
+![Task cards and organization tabs](docs/screenshots/tasks.png)
 
 ## Features
 
